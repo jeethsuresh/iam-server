@@ -1,0 +1,188 @@
+{
+  "name": "Gravitas",
+  "category": "Identity & shared services",
+  "headline": "The connection between your apps.",
+  "description": "One identity for connected services, shared contacts and Matrix rooms. Gravitas also hosts the private Protocol Capability Registry that lets approved services discover and invoke account capabilities.",
+  "platforms": [
+    "Self-hosted server",
+    "Web dashboard",
+    "HTTP & realtime APIs"
+  ],
+  "features": [
+    [
+      "Identity and permissions",
+      "Federated account discovery, PKCE app consent, rotating sessions and resource-based access controls connect approved services."
+    ],
+    [
+      "A shared service dashboard",
+      "Open connected services from one place. Administrators maintain the available service catalog."
+    ],
+    [
+      "Matrix rooms and federation",
+      "Native Matrix client/server and federation APIs share a persisted room graph with Gravitas groups and River."
+    ],
+    [
+      "Private capability discovery",
+      "Discover exact protocol versions and permitted capabilities without revealing providers, device lists or installed apps."
+    ],
+    [
+      "Durable protocol delivery",
+      "Authorized invocations enter a durable multicast queue with idempotency, independent retry and bounded retention."
+    ]
+  ],
+  "connections": [
+    [
+      "Gravitas PKCE / WebFinger",
+      "Custom app authorization and identity-host discovery; the login protocol is not OIDC."
+    ],
+    [
+      "Matrix / Phoenix Channels",
+      "Room APIs, federation, realtime events and presence."
+    ],
+    [
+      "PCR v1 HTTP API",
+      "Registration, semver specifications, per-user discovery and asynchronous invocation."
+    ]
+  ],
+  "note": "PCR receipts confirm durable acceptance. They do not report provider counts, delivery results or operating-system display. Revoking an app grant removes its registrations and queued deliveries.",
+  "accent": "#a9e3db",
+  "live": "https://gravitas.cool",
+  "pcr": "registry",
+  "evidence": [
+    "README.md",
+    "docs/protocol-registry.md",
+    "docs/matrix-compatibility.md"
+  ],
+  "slug": "iam-server",
+  "repository": "https://github.com/jeethsuresh/iam-server",
+  "canonical": "https://jeethsuresh.github.io/iam-server/",
+  "reviewed_on": "2026-11-29",
+  "source_revision": "de60258856d84166b4a8e5d8d8550bc0fca74bcf",
+  "store_listing": false,
+  "store_url": "https://apps.gravitas.cool",
+  "store_label": "Browse Bazaar",
+  "related": [
+    {
+      "repo": "appstore",
+      "name": "Bazaar"
+    },
+    {
+      "repo": "river",
+      "name": "River"
+    },
+    {
+      "repo": "office",
+      "name": "Office"
+    },
+    {
+      "repo": "spacetime",
+      "name": "Spacetime"
+    }
+  ],
+  "notification_spec": {
+    "protocol": "appstore",
+    "version": "1.0.0",
+    "capabilities": [
+      {
+        "id": "push.send",
+        "permissions": [
+          "appstore.push"
+        ],
+        "input": {
+          "type": "object",
+          "properties": {
+            "app": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9-]{0,63}$"
+            },
+            "device": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            },
+            "payload": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "app",
+            "device",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "accepted"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "push.broadcast",
+        "permissions": [
+          "appstore.push",
+          "appstore.push.broadcast"
+        ],
+        "input": {
+          "type": "object",
+          "properties": {
+            "app": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9-]{0,63}$"
+            },
+            "payload": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "app",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "accepted"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ]
+  }
+}
