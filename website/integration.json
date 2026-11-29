@@ -1,0 +1,34 @@
+{
+  "name": "Gravitas",
+  "slug": "iam-server",
+  "repository": "https://github.com/jeethsuresh/iam-server",
+  "canonical": "https://jeethsuresh.github.io/iam-server/",
+  "reviewed_on": "2026-11-29",
+  "source_revision": "de60258856d84166b4a8e5d8d8550bc0fca74bcf",
+  "pcr_role": "registry",
+  "provided_protocols": [],
+  "consumed_protocols": [
+    {
+      "protocol": "appstore",
+      "version": "1.0.0",
+      "capabilities": [
+        "push.broadcast"
+      ]
+    }
+  ],
+  "registry_api_version": 1,
+  "interfaces": [
+    [
+      "Gravitas PKCE / WebFinger",
+      "Custom app authorization and identity-host discovery; the login protocol is not OIDC."
+    ],
+    [
+      "Matrix / Phoenix Channels",
+      "Room APIs, federation, realtime events and presence."
+    ],
+    [
+      "PCR v1 HTTP API",
+      "Registration, semver specifications, per-user discovery and asynchronous invocation."
+    ]
+  ]
+}
