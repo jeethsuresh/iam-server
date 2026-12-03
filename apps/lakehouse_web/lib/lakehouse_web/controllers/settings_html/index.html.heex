@@ -76,6 +76,18 @@
 
 <%= if @current_user_is_admin do %>
   <section class="settings-section">
+    <h2>Registration</h2>
+    <form action={~p"/web/admin/registration"} method="post">
+      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+      <label for="registration_key">Registration key</label>
+      <input id="registration_key" name="registration_key" type="text" value={@registration_settings.registration_key} autocomplete="off" spellcheck="false" required maxlength="1024" />
+      <p>Share this key with people you want to invite. Changing it immediately invalidates the previous key.</p>
+      <label for="auto_approve"><input id="auto_approve" name="auto_approve" type="checkbox" value="true" checked={@registration_settings.auto_approve} /> Auto-approve anyone with the registration key</label>
+      <p>When unchecked, new accounts wait for administrator approval. Existing accounts are unaffected.</p>
+      <button type="submit">Save registration settings</button>
+    </form>
+  </section>
+  <section class="settings-section">
     <h2>Pending accounts</h2>
 
     <%= if @pending_users == [] do %>

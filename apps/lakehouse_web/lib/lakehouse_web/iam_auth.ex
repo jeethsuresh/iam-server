@@ -196,16 +196,16 @@ defmodule LakehouseWeb.IamAuth do
   @spec register(String.t(), String.t(), term(), term()) ::
           {:ok, LakehouseIam.Schema.Principal.t()} | error()
   def register(username, password, registration_key, full_name) do
-    with :ok <- LakehouseIam.Registration.authorize(registration_key) do
-      create_account(username, password, full_name)
+    with {:ok, approve} <- LakehouseIam.Registration.policy(registration_key) do
+      create_account(username, password, full_name, approve)
     else
       {:error, message} -> {:error, :forbidden, message}
     end
   end
 
-  defp create_account(username, password, full_name)
+  defp create_account(username, password, full_name, approve)
        when is_binary(username) and is_binary(password) do
-    case Accounts.register_user(username, password, full_name: full_name) do
+    case Accounts.register_user(username, password, full_name: full_name, approve: approve) do
       {:ok, principal} ->
         {:ok, principal}
 
@@ -217,7 +217,8 @@ defmodule LakehouseWeb.IamAuth do
     end
   end
 
-  defp create_account(_, _, _), do: {:error, :bad_request, "username and password are required"}
+  defp create_account(_, _, _, _),
+    do: {:error, :bad_request, "username and password are required"}
 
   defp format_changeset(cs) do
     Ecto.Changeset.traverse_errors(cs, fn {msg, opts} ->

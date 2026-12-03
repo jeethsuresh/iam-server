@@ -1,12 +1,6 @@
 defmodule LakehouseIam.RegistrationTest do
-  use ExUnit.Case, async: false
-  alias LakehouseIam.Registration
-
-  setup do
-    previous = Application.get_env(:lakehouse_iam, :registration_key)
-    Application.put_env(:lakehouse_iam, :registration_key, "test-invitation-key")
-    on_exit(fn -> Application.put_env(:lakehouse_iam, :registration_key, previous) end)
-  end
+  use LakehouseIam.DataCase, async: false
+  alias LakehouseIam.{Registration, Schema.RegistrationSettings}
 
   test "requires the exact key and rejects missing or malformed values" do
     assert :ok = Registration.authorize("test-invitation-key")
@@ -18,7 +12,7 @@ defmodule LakehouseIam.RegistrationTest do
 
   test "an unconfigured key closes public registration" do
     for key <- [nil, ""] do
-      Application.put_env(:lakehouse_iam, :registration_key, key)
+      Repo.update_all(RegistrationSettings, set: [registration_key: key])
       assert {:error, _} = Registration.authorize("test-invitation-key")
       assert {:error, _} = Registration.authorize("")
     end

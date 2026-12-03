@@ -108,6 +108,15 @@ defmodule LakehouseWeb.Router do
 
   # --- iam-server compatible JSON API (no CSRF) ---
   scope "/", LakehouseWeb do
+    pipe_through [:browser, :session_authenticated, :require_admin]
+
+    get "/admin/users", AdminUsersController, :index
+    post "/web/admin/users/suspend", AdminUsersController, :suspend
+    post "/web/admin/users/delete", AdminUsersController, :delete
+    post "/web/admin/registration", SettingsController, :update_registration
+  end
+
+  scope "/", LakehouseWeb do
     pipe_through :api
 
     get "/public/v1/posts/:event", App.PublishingController, :show

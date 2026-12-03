@@ -13,7 +13,6 @@ config :lakehouse_iam,
   token_ttl_seconds: 3600,
   admin_username: System.get_env("IAM_ADMIN_USERNAME", "admin"),
   admin_password: System.get_env("IAM_ADMIN_PASSWORD", ""),
-  registration_key: System.get_env("IAM_REGISTRATION_KEY"),
   native_broker_origin: System.get_env("IAM_NATIVE_BROKER_ORIGIN"),
   relaxed_callback_urls: System.get_env("IAM_RELAXED_CALLBACK_URLS") not in [nil, ""]
 

@@ -11,6 +11,7 @@ defmodule LakehouseIam.Schema.Principal do
     field :full_name, :string
     field :picture_key, Ecto.UUID
     field :active, :boolean, default: false
+    field :suspended, :boolean, default: false
     field :matrix_locked, :boolean, default: false
     field :matrix_suspended, :boolean, default: false
     field :matrix_deactivated, :boolean, default: false

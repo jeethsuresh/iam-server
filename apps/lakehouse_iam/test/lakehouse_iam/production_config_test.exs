@@ -100,14 +100,14 @@ defmodule LakehouseIam.ProductionConfigTest do
     assert config[:lakehouse_iam][:public_url] == "https://iam.jeeth.dev"
     assert config[:lakehouse_iam][LakehouseIam.Repo][:ssl][:verify] == :verify_peer
     refute config[:lakehouse_iam][:bootstrap_on_start]
-    assert config[:lakehouse_iam][:registration_key] == "test-invitation-key"
+    refute Keyword.has_key?(config[:lakehouse_iam], :registration_key)
   end
 
-  test "production requires a nonempty registration key" do
+  test "production boots without the legacy registration environment variable" do
     System.put_env("IAM_REGISTRATION_KEY", "")
-    assert_raise RuntimeError, ~r/IAM_REGISTRATION_KEY must be/, &runtime/0
+    assert runtime()
     System.delete_env("IAM_REGISTRATION_KEY")
-    assert_raise System.EnvError, &runtime/0
+    assert runtime()
   end
 
   test "refresh cookies are secure and a shared hint is scoped to the configured parent" do

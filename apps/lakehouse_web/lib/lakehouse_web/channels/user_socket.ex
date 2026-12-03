@@ -25,13 +25,13 @@ defmodule LakehouseWeb.UserSocket do
         u = claims["username"]
 
         case LakehouseIam.Accounts.fetch_user(u) do
-          {:ok, principal} ->
+          {:ok, %{active: true} = principal} ->
             {:ok,
              socket
              |> assign(:username, u)
              |> assign(:principal_id, principal.id)}
 
-          :error ->
+          _ ->
             :error
         end
 

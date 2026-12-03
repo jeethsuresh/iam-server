@@ -103,7 +103,11 @@ docker compose build --no-cache lakehouse && docker compose up
 - `GET /profile` — HTML when opened in a browser if you are logged in via session, or JSON with `Accept: application/json` / API clients using Bearer token
 - `GET /profile/password` — change password form (session or Bearer)
 - `POST /web/profile/password` — submit password change (`current_password`, `new_password`, `new_password_confirm`). Bootstrap admin cannot use this when `IAM_ADMIN_PASSWORD` is set (same as iam-server); change the env and restart instead.
-- `GET /admin` — **admin only** (bootstrap account or an active user with a global `admin` role): redirects to settings with pending users and approve buttons
+- `GET /admin` — **admin only** (bootstrap account or an active user with a global `admin` role): redirects to settings with registration policy and pending account approval
+- `GET /admin/users` — **admin only**: server accounts with approval, suspension and permanent deletion controls
+- `POST /web/admin/registration` — **admin only**, CSRF-protected registration key and auto-approval settings
+- `POST /web/admin/users/suspend` — **admin only**, CSRF-protected suspension; invalidates sessions and prevents login
+- `POST /web/admin/users/delete` — **admin only**, CSRF-protected permanent deletion; requires suspension first
 - `POST /web/admin/approve` — **admin only**, form field `username` to activate an account
 - `POST /web/logout` — CSRF-protected browser logout; revokes this Gravitas login and connected service sessions, keeping saved consent. `GET /logout` shows a confirmation form.
 
@@ -123,7 +127,7 @@ Additional administrators keep their existing passwords and may change them norm
 - `POST /oauth/token` → opaque access/refresh tokens
 - `GET/POST /app/v1/*` → third-party profile, chats, events
 - `POST /login` JSON or urlencoded `username`, `password`, optional `sessionID` for federated completion
-- `POST /register` signup with `full_name`, `username`, `password`, and `registration_key` (pending activation unless registering as configured admin username)
+- `POST /register` signup with `full_name`, `username`, `password`, and `registration_key` (automatically active when the administrator enables key-based auto-approval; otherwise pending approval)
 - `GET /logout` (with session + `Accept: application/json` for API-style response, or use browser for redirect)
 - `GET /profile` with `Authorization: Bearer <HS256 JWT>` or browser session after `/web/login`
 
@@ -149,3 +153,13 @@ See [Gravitas contacts](docs/contacts.md) for delegated permissions, contact req
 ## Protocol capability registry
 
 Gravitas supports private per-user protocol subscriptions, semver capability discovery and durable multicast. See [the PCR API and deployment guide](docs/protocol-registry.md).
+
+### Registration and account administration
+
+Administrators manage the registration key and “Auto-approve anyone with the registration key” checkbox in **Settings → Registration**. Both browser and API signups require the database key. Auto-approval is off by default; enabling it activates future signups and assigns the normal member role. It does not approve existing pending accounts. Changing the key invalidates the previous key immediately. The key is visible only to administrators and is filtered from request logs.
+
+The migration imports `IAM_REGISTRATION_KEY` once for existing installations. Thereafter the database is authoritative and the environment variable can be removed. New installations without an imported key keep public registration closed until an administrator saves a key. Production boot no longer requires that environment variable.
+
+**Administration → User accounts** lists all local accounts. Suspension blocks browser, API, app and Matrix access, revokes existing credentials, and cannot be reversed by the pending-account Approve action. Deletion is disabled until an account is suspended and that condition is enforced on the server. Administrators cannot suspend or delete themselves or the configured bootstrap administrator. Deletion requires a confirmation in the browser.
+
+Permanent deletion removes the principal, credentials, profile/picture, sessions, app grants/tokens, contacts, device state, encryption keys/backups and uploaded media (including thumbnails). It leaves joined rooms and prunes the account’s stored message payloads and erasure archives. Signed Matrix authorization structure, including historical sender and membership identifiers, remains so shared rooms and federation continue to work; other servers and already downloaded copies are outside this server’s control. A one-way username fingerprint prevents re-registration from inheriting the deleted Matrix identity or legacy credentials. A failed upload-store deletion leaves the account suspended and reports failure so the administrator can retry.

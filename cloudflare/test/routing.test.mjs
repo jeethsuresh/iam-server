@@ -62,7 +62,8 @@ test('WebSocket upgrades use the same named container', async () => {
 test('secrets are runtime environment only with no insecure production defaults', () => {
   assert.throws(() => containerEnvironment({ ...environment(), JWT_SECRET: '' }), /Missing JWT_SECRET/);
   assert.throws(() => containerEnvironment({ ...environment(), SECRET_KEY_BASE: 'short' }), /64/);
-  assert.throws(() => containerEnvironment({ ...environment(), IAM_REGISTRATION_KEY: '' }), /Missing IAM_REGISTRATION_KEY/);
+  assert.equal(containerEnvironment({ ...environment(), IAM_REGISTRATION_KEY: undefined }).IAM_REGISTRATION_KEY, undefined);
+  assert.equal(containerEnvironment({ ...environment(), IAM_REGISTRATION_KEY: '' }).IAM_REGISTRATION_KEY, undefined);
   const env = containerEnvironment(environment());
   assert.equal(env.IAM_PUBLIC_URL, 'https://iam.example.com');
   assert.equal(env.IAM_DOMAIN, 'example.com');

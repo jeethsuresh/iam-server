@@ -1,0 +1,47 @@
+<div class="settings-page users-page">
+  <h1>User accounts</h1>
+  <p>Manage accounts on this Gravitas server. Suspended accounts cannot sign in or use existing sessions.</p>
+  <%= for kind <- [:info, :error], message = Phoenix.Flash.get(@flash, kind), message do %>
+    <div class={"flash flash--#{kind}"} role="alert"><%= message %></div>
+  <% end %>
+  <section class="settings-section">
+    <h2>Server accounts</h2>
+    <ul class="settings-pending user-accounts">
+      <%= for user <- @users do %>
+        <% protected = LakehouseIam.Accounts.protected_user?(@username, user) %>
+        <li class="user-account" data-username={user.username}>
+          <div class="user-account__details">
+            <strong><%= user.full_name %></strong>
+            <span>@<%= user.username %></span>
+            <span class="user-account__status"><%= cond do
+              user.suspended -> "Suspended"
+              user.matrix_deactivated -> "Deactivated"
+              user.active -> "Active"
+              true -> "Pending approval"
+            end %></span>
+          </div>
+          <div class="user-account__actions">
+            <%= if not user.active and not user.suspended and not user.matrix_deactivated do %>
+              <form action={~p"/web/admin/approve"} method="post">
+                <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+                <input type="hidden" name="username" value={user.username} />
+                <input type="hidden" name="return_to" value="users" />
+                <button type="submit">Approve</button>
+              </form>
+            <% end %>
+            <form action={~p"/web/admin/users/suspend"} method="post">
+              <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+              <input type="hidden" name="username" value={user.username} />
+              <button type="submit" disabled={user.suspended or protected}>Suspend</button>
+            </form>
+            <form action={~p"/web/admin/users/delete"} method="post" data-confirm={"Permanently delete @#{user.username} and their account data? This cannot be undone."}>
+              <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+              <input type="hidden" name="username" value={user.username} />
+              <button type="submit" class="button-danger" disabled={not user.suspended or protected} title={if not user.suspended, do: "Suspend this account before deleting it"}>Delete</button>
+            </form>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+</div>
