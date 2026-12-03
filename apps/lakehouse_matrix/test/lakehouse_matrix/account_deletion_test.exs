@@ -52,6 +52,19 @@ defmodule LakehouseMatrix.AccountDeletionTest do
       })
 
     {:ok, upload} = Media.upload(c.author.id, "private attachment", filename: "private.txt")
+
+    Repo.insert_all("matrix_federation_outbox", [
+      %{
+        destination: "peer.example",
+        event_id: event["event_id"],
+        kind: "pdu",
+        payload: %{"pdus" => [event]},
+        transaction_id: Ecto.UUID.generate(),
+        available_at: DateTime.utc_now(),
+        attempts: 0
+      }
+    ])
+
     assert {:ok, _} = Accounts.suspend_user("admin", c.author.username)
     assert {:ok, :deleted} = AccountDeletion.delete("admin", c.author.username)
     refute Repo.get(Principal, c.author.id)
@@ -66,6 +79,31 @@ defmodule LakehouseMatrix.AccountDeletionTest do
     pdu = Graph.event(event["event_id"]).pdu
     assert pdu["content"] == %{}
     assert Event.id(pdu, "12") == event["event_id"]
+
+    queued =
+      Repo.one(
+        from q in "matrix_federation_outbox",
+          where: q.event_id == ^event["event_id"],
+          select: q.payload
+      )
+
+    assert hd(queued["pdus"])["content"] == %{}
+
+    # A delayed historical import must not restore the deleted original.
+    Repo.update_all(
+      from(p in LakehouseMatrix.Schema.Pdu, where: p.event_id == ^event["event_id"]),
+      set: [pdu: event]
+    )
+
+    LakehouseMatrix.Erasure.capture_pdus!([event["event_id"]])
+    assert Graph.event(event["event_id"]).pdu["content"] == %{}
+
+    record =
+      Repo.get_by!(RoomEvent, event_id: event["event_id"])
+      |> Ecto.Changeset.change(content: event["content"])
+      |> Repo.update!()
+
+    assert LakehouseMatrix.Erasure.capture_projection(record).content == %{}
 
     refute Repo.exists?(
              from a in "matrix_erased_events",

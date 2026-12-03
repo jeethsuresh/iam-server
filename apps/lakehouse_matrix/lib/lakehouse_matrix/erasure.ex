@@ -107,38 +107,86 @@ defmodule LakehouseMatrix.Erasure do
   end
 
   def capture_pdus!(ids) do
+    retired =
+      from p in Pdu,
+        join: retired in "retired_usernames",
+        on:
+          retired.fingerprint ==
+            fragment(
+              "sha256(convert_to(split_part(split_part(?->>'sender', ':', 1), '@', 2), 'UTF8'))",
+              p.pdu
+            ),
+        where:
+          p.event_id in ^ids and
+            fragment(
+              "substring(?->>'sender' FROM position(':' IN (?->>'sender')) + 1)",
+              p.pdu,
+              p.pdu
+            ) == ^Identity.homeserver_domain(),
+        select: {p, type(^nil, :binary_id), true}
+
     records =
       Repo.all(
         from p in Pdu,
           join: erased in "matrix_erased_users",
           on: erased.user_id == fragment("?->>'sender'", p.pdu),
           where: p.event_id in ^ids,
-          select: {p, type(erased.principal_id, :binary_id)}
+          select: {p, type(erased.principal_id, :binary_id), false},
+          union_all: ^retired
       )
 
-    for {record, principal} <- records,
-        do:
-          archive!(
-            principal,
-            record.event_id,
-            record.local_room_id,
-            record.pdu["content"],
-            record.pdu
-          )
+    for {record, principal, permanently_deleted} <- records do
+      if permanently_deleted do
+        version = Graph.room(record.local_room_id).version
+
+        Repo.update_all(from(p in Pdu, where: p.event_id == ^record.event_id),
+          set: [pdu: Event.redact(record.pdu, version)]
+        )
+      else
+        archive!(
+          principal,
+          record.event_id,
+          record.local_room_id,
+          record.pdu["content"],
+          record.pdu
+        )
+      end
+    end
 
     :ok
   end
 
   def capture_projection(%RoomEvent{} = record) do
+    fingerprint =
+      case Identity.parse_user_id(record.sender) do
+        {:ok, username} -> LakehouseIam.Accounts.username_fingerprint(username)
+        _ -> <<>>
+      end
+
+    retired =
+      from r in "retired_usernames",
+        where: r.fingerprint == ^fingerprint,
+        select: {type(^nil, :binary_id), true}
+
     case Repo.one(
            from erased in "matrix_erased_users",
              where: erased.user_id == ^record.sender,
-             select: type(erased.principal_id, :binary_id)
+             select: {type(erased.principal_id, :binary_id), false},
+             union_all: ^retired
          ) do
       nil ->
         record
 
-      principal ->
+      {_, true} ->
+        content =
+          Event.redact(
+            %{"type" => record.type, "content" => record.content},
+            (Graph.room(record.room_id) && Graph.room(record.room_id).version) || "11"
+          )["content"]
+
+        record |> Ecto.Changeset.change(content: content) |> Repo.update!()
+
+      {principal, false} ->
         pdu = Graph.event(record.event_id)
         archive!(principal, record.event_id, record.room_id, record.content, pdu && pdu.pdu)
         wire = if pdu, do: pdu.pdu, else: %{"type" => record.type, "content" => record.content}

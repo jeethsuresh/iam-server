@@ -73,16 +73,30 @@ defmodule LakehouseMatrix.AccountDeletion do
           Repo.delete_all(from e in table, where: e.user_id == ^user)
         end
 
+        # Preserve queued signed leaves and authorization events. Scrub their
+        # payloads instead of deleting the deliveries peers need to leave rooms.
+        for item <-
+              Repo.all(
+                from e in "matrix_federation_outbox",
+                  where:
+                    fragment(
+                      "jsonb_path_exists(?, '$.** \\? (@.sender == $sender)', jsonb_build_object('sender', ?::text))",
+                      e.payload,
+                      ^user
+                    ),
+                  select: %{id: e.id, event_id: e.event_id, payload: e.payload}
+              ) do
+          record = item.event_id && Repo.get(Pdu, item.event_id)
+          room = record && LakehouseMatrix.Protocol.Graph.room(record.local_room_id)
+          payload = prune_payload(item.payload, user, (room && room.version) || "11")
+
+          Repo.update_all(from(e in "matrix_federation_outbox", where: e.id == ^item.id),
+            set: [payload: payload]
+          )
+        end
+
         Repo.delete_all(
-          from e in "matrix_federation_outbox",
-            where:
-              fragment("?->>'sender'", e.payload) == ^user or
-                fragment("?->'event'->>'sender'", e.payload) == ^user or
-                fragment(
-                  "?->'pdus' @> ?::jsonb",
-                  e.payload,
-                  ^Jason.encode!([%{"sender" => user}])
-                )
+          from e in "matrix_federation_inbox", where: fragment("?->>'sender'", e.pdu) == ^user
         )
 
         remove_participant_sets!(account.id)
@@ -117,6 +131,17 @@ defmodule LakehouseMatrix.AccountDeletion do
       timeout: 120_000
     )
   end
+
+  defp prune_payload(%{"sender" => sender, "type" => _} = event, sender, version),
+    do: LakehouseMatrix.Protocol.Event.redact(event, version)
+
+  defp prune_payload(value, sender, version) when is_map(value),
+    do: Map.new(value, fn {key, child} -> {key, prune_payload(child, sender, version)} end)
+
+  defp prune_payload(value, sender, version) when is_list(value),
+    do: Enum.map(value, &prune_payload(&1, sender, version))
+
+  defp prune_payload(value, _, _), do: value
 
   defp remove_participant_sets!(id) do
     # The registry is derived data; remove historical sets containing this
