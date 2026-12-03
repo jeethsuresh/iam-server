@@ -12,6 +12,12 @@ Ecto.Adapters.SQL.Sandbox.mode(LakehouseIam.Repo, :manual)
 {:ok, _} = Application.ensure_all_started(:lakehouse_web)
 {:ok, _} = Application.ensure_all_started(:lakehouse_app_demo)
 
+Ecto.Adapters.SQL.Sandbox.unboxed_run(LakehouseIam.Repo, fn ->
+  LakehouseIam.Repo.update_all(LakehouseIam.Schema.RegistrationSettings,
+    set: [registration_key: "test-invitation-key", auto_approve: false]
+  )
+end)
+
 unless browser_excluded? do
   chrome = System.get_env("CHROME_PATH")
   chromedriver = System.get_env("CHROMEDRIVER_PATH")
@@ -19,7 +25,9 @@ unless browser_excluded? do
   chromedriver_cfg =
     []
     |> then(fn cfg ->
-      if is_binary(chromedriver) and chromedriver != "", do: Keyword.put(cfg, :path, chromedriver), else: cfg
+      if is_binary(chromedriver) and chromedriver != "",
+        do: Keyword.put(cfg, :path, chromedriver),
+        else: cfg
     end)
     |> then(fn cfg ->
       if is_binary(chrome) and chrome != "", do: Keyword.put(cfg, :binary, chrome), else: cfg

@@ -64,7 +64,6 @@ if config_env() == :prod do
   secret_key_base = require_secret.("SECRET_KEY_BASE", 64)
   jwt_secret = require_secret.("JWT_SECRET", 32)
   admin_password = require_secret.("IAM_ADMIN_PASSWORD", 12)
-  registration_key = require_secret.("IAM_REGISTRATION_KEY", 1)
   broker_origin = System.get_env("IAM_NATIVE_BROKER_ORIGIN")
 
   if broker_origin do
@@ -97,7 +96,6 @@ if config_env() == :prod do
     jwt_secret: jwt_secret,
     admin_username: System.get_env("IAM_ADMIN_USERNAME", "admin"),
     admin_password: admin_password,
-    registration_key: registration_key,
     native_broker_origin: broker_origin,
     relaxed_callback_urls: false,
     bootstrap_on_start: false

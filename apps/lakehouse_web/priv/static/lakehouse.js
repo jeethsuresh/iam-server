@@ -1,4 +1,9 @@
 (function () {
+  document.addEventListener("submit", function (event) {
+    const message = event.target.dataset.confirm
+    if (message && !window.confirm(message)) event.preventDefault()
+  })
+
   function initSessionRenewal() {
     if (document.body.dataset.gravitasAuthenticated !== "true") return
     let pending = false

@@ -1490,3 +1490,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible 
   .account-action::before { transition: none; }
   .account-action:active::before { transform: none; }
 }
+
+.user-account { display: flex; gap: 1.5rem; align-items: center; justify-content: space-between; padding: 1rem 0; border-bottom: 1px solid var(--border, #e1e1e1); }
+.user-account__details { display: flex; flex-direction: column; gap: .25rem; overflow-wrap: anywhere; }
+.user-account__status { font-size: .85rem; color: var(--text-muted, #666); }
+.user-account__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.user-account__actions form { margin: 0; }
+.user-account__actions button { margin: 0; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+.button-danger:not(:disabled) { color: #9b2929; border-color: #9b2929; }
+@media (max-width: 720px) { .user-account { align-items: flex-start; flex-direction: column; gap: .75rem; } }

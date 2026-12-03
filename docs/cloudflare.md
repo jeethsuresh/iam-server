@@ -92,12 +92,13 @@ Install dependencies with `cd cloudflare && npm ci`. Set Worker secrets using
 - `JWT_SECRET` (at least 32 bytes, fresh random material)
 - `SECRET_KEY_BASE` (at least 64 bytes, fresh random material)
 - `IAM_ADMIN_PASSWORD` (at least 12 bytes)
-- `IAM_REGISTRATION_KEY` (the shared invitation key required to create accounts)
+- `IAM_REGISTRATION_KEY` is optional, used only to import the existing key during the database migration. Manage the key and auto-approval in Settings → Registration after migration.
 
 Both browser signup and JSON `POST /register` require `registration_key`. Missing
 or incorrect keys cannot create an account. Keys are compared exactly and kept in
-runtime secrets; existing logins and app PKCE session registration need no key.
-Accounts still require the existing administrator approval after signup.
+the database; existing logins and app PKCE session registration need no key.
+Accounts activate immediately when automatic approval is enabled, or wait for
+administrator approval when it is disabled.
 
 Secrets are injected into the container at runtime, never as image build arguments.
 Before the first launch, run the release tasks against the same database using a

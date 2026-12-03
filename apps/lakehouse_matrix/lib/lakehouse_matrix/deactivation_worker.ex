@@ -166,7 +166,8 @@ defmodule LakehouseMatrix.DeactivationWorker do
     Postgrex.Error -> {:error, :unavailable}
   end
 
-  defp leave(account, room) do
+  @doc false
+  def leave(account, room) do
     metadata = Graph.room(room)
     user = Identity.user_id(account.username)
 

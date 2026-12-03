@@ -16,7 +16,9 @@ defmodule LakehouseWeb.AdminController do
       {:ok, _} ->
         conn
         |> put_flash(:info, "Approved #{Accounts.normalize_username(target)}.")
-        |> redirect(to: ~p"/settings")
+        |> redirect(
+          to: if(params["return_to"] == "users", do: ~p"/admin/users", else: ~p"/settings")
+        )
 
       {:error, :not_found} ->
         conn

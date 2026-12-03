@@ -61,7 +61,7 @@ defmodule LakehouseIam.Accounts do
 
     with :ok <- validate_signup_username(username),
          :ok <- validate_login_form(canonical, password) do
-      if user_exists?(canonical) do
+      if user_exists?(canonical) or retired_username?(canonical) do
         {:error, "username already taken"}
       else
         active = approve or admin_username?(canonical)
@@ -118,7 +118,13 @@ defmodule LakehouseIam.Accounts do
   def admin?(username) when is_binary(username) do
     canonical = normalize_username(username)
 
-    admin_username?(canonical) or
+    (admin_username?(canonical) and
+       Repo.exists?(
+         from p in Principal,
+           where:
+             p.username == ^canonical and p.active and not p.suspended and
+               not p.matrix_deactivated
+       )) or
       Repo.exists?(
         from p in Principal,
           join: g in Grant,
@@ -126,7 +132,7 @@ defmodule LakehouseIam.Accounts do
           join: r in Role,
           on: r.id == g.role_id,
           where:
-            p.username == ^canonical and p.type == :user and p.active == true and
+            p.username == ^canonical and p.type == :user and p.active == true and not p.suspended and
               r.name == "admin" and is_nil(g.resource_id)
       )
   end
@@ -138,7 +144,9 @@ defmodule LakehouseIam.Accounts do
   def list_pending_users do
     Repo.all(
       from p in Principal,
-        where: p.type == :user and p.active == false and p.matrix_deactivated == false,
+        where:
+          p.type == :user and p.active == false and p.matrix_deactivated == false and
+            not p.suspended,
         order_by: [asc: p.inserted_at]
     )
   end
@@ -156,6 +164,9 @@ defmodule LakehouseIam.Accounts do
     if admin?(actor) do
       case fetch_user(target) do
         {:ok, %Principal{matrix_deactivated: true}} ->
+          {:error, :not_found}
+
+        {:ok, %Principal{suspended: true}} ->
           {:error, :not_found}
 
         :error ->
@@ -244,6 +255,13 @@ defmodule LakehouseIam.Accounts do
     )
   end
 
+  def username_fingerprint(username), do: :crypto.hash(:sha256, normalize_username(username))
+
+  defp retired_username?(username) do
+    digest = username_fingerprint(username)
+    Repo.exists?(from r in "retired_usernames", where: r.fingerprint == ^digest)
+  end
+
   @spec fetch_user(String.t()) :: {:ok, Principal.t()} | :error
   def fetch_user(canonical_username) do
     case Repo.one(
@@ -255,7 +273,57 @@ defmodule LakehouseIam.Accounts do
   end
 
   @spec active?(Principal.t()) :: boolean()
-  def active?(%Principal{active: a, matrix_deactivated: deactivated}), do: a and not deactivated
+  def active?(%Principal{active: a, suspended: suspended, matrix_deactivated: deactivated}),
+    do: a and not suspended and not deactivated
+
+  def list_users do
+    Repo.all(from p in Principal, where: p.type == :user, order_by: [asc: p.username])
+  end
+
+  def protected_user?(actor, target),
+    do: normalize_username(actor) == target.username or admin_username?(target.username)
+
+  # Call inside an administrative transaction, before any target side effects.
+  def administrative_target!(actor, target) do
+    unless admin?(actor), do: Repo.rollback(:forbidden)
+
+    account =
+      Repo.one(
+        from p in Principal,
+          where: p.type == :user and p.username == ^normalize_username(target),
+          lock: "FOR UPDATE"
+      )
+
+    if is_nil(account), do: Repo.rollback(:not_found)
+    if protected_user?(actor, account), do: Repo.rollback(:protected_account)
+    account
+  end
+
+  def suspend_user(actor, target) when is_binary(actor) and is_binary(target) do
+    Repo.transaction(fn ->
+      account = administrative_target!(actor, target)
+      account = account |> Ecto.Changeset.change(active: false, suspended: true) |> Repo.update!()
+      LakehouseIam.Auth.Sessions.revoke_for_principal(account.id)
+
+      grants =
+        from g in LakehouseIam.Schema.AppGrant, where: g.principal_id == ^account.id, select: g.id
+
+      Repo.update_all(
+        from(t in LakehouseIam.Schema.AppToken, where: t.grant_id in subquery(grants)),
+        set: [revoked_at: DateTime.utc_now()]
+      )
+
+      Repo.delete_all(
+        from s in "matrix_sessions", where: s.principal_id == type(^account.id, :binary_id)
+      )
+
+      Repo.delete_all(
+        from s in "matrix_login_tokens", where: s.principal_id == type(^account.id, :binary_id)
+      )
+
+      account
+    end)
+  end
 
   @spec password_valid?(String.t(), String.t()) :: boolean()
   def password_valid?(canonical_username, password) do
@@ -358,7 +426,7 @@ defmodule LakehouseIam.Accounts do
               from p in Principal, where: p.id == ^principal_id, lock: "FOR NO KEY UPDATE"
             )
 
-          if active and p.matrix_deactivated, do: Repo.rollback(:deactivated)
+          if active and (p.matrix_deactivated or p.suspended), do: Repo.rollback(:deactivated)
           result = p |> Ecto.Changeset.change(active: active) |> Repo.update()
 
           case result do
