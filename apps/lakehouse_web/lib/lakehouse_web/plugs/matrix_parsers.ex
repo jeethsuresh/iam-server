@@ -7,10 +7,20 @@ defmodule LakehouseWeb.Plugs.MatrixParsers do
     # its encoding and multipart envelope without increasing ordinary JSON limits.
     {Plug.Parsers.init(opts),
      Plug.Parsers.init(Keyword.put(opts, :body_reader, {__MODULE__, :read_body, []})),
-     Plug.Parsers.init(Keyword.put(opts, :length, 45 * 1024 * 1024))}
+     Plug.Parsers.init(Keyword.put(opts, :length, 45 * 1024 * 1024)),
+     Plug.Parsers.init(
+       Keyword.put(
+         opts,
+         :length,
+         LakehouseIam.Apps.FeedbackPolicy.max_attachment_bytes() + 1024 * 1024
+       )
+     )}
   end
 
-  def call(conn, {ordinary, matrix, media}) do
+  def call(%{method: "POST", request_path: "/feedback"} = conn, {_, _, _, feedback}),
+    do: Plug.Parsers.call(conn, feedback)
+
+  def call(conn, {ordinary, matrix, media, _}) do
     if matrix_api?(conn.request_path) do
       conn = conn |> fetch_query_params() |> put_private(:phoenix_format, "json")
 

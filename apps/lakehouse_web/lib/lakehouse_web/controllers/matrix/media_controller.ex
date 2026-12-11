@@ -197,8 +197,8 @@ defmodule LakehouseWeb.Matrix.MediaController do
         params,
         fn ->
           if String.contains?(conn.request_path, "/thumbnail/"),
-            do: Media.federation_thumbnail(id, params),
-            else: Media.federation_download(id)
+            do: Media.federation_thumbnail(id, params, conn.assigns.matrix_origin),
+            else: Media.federation_download(id, conn.assigns.matrix_origin)
         end
       )
 

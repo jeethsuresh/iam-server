@@ -49,7 +49,10 @@ config :phoenix, :filter_parameters, [
   "token",
   "code",
   "session_check_token",
-  "codeVerifier"
+  "codeVerifier",
+  "report_description",
+  "review_note",
+  "attachment_file"
 ]
 
 config :lakehouse_matrix, :pubsub, LakehouseWeb.PubSub

@@ -142,6 +142,7 @@ defmodule LakehouseWeb.RenewableSessionTest do
     {:ok, bundle} = Sessions.issue(user.username, :browser)
 
     params = %{
+      feedback_maintainer: "@admin:localhost",
       callerURL: "http://127.0.0.1:4102/",
       redirectURL: "http://127.0.0.1:4102/oauth/callback",
       codeChallenge: LakehouseIam.Apps.Pkce.challenge("test-verifier"),

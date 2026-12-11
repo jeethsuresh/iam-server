@@ -122,7 +122,7 @@ Additional administrators keep their existing passwords and may change them norm
 
 ## IAM routes (compatible with `iam-server`)
 
-- `POST /backend/register` JSON `{username, callerURL, redirectURL, codeChallenge, codeChallengeMethod, scope}` → `{sessionID, username}` (PKCE; no client secret / publicKey)
+- `POST /backend/register` JSON `{username, callerURL, redirectURL, codeChallenge, codeChallengeMethod, scope, feedback}` → `{sessionID, username}` (PKCE; no client secret / publicKey)
 - `GET /oauth/authorize?sessionID=` → login + consent → redirect with `code`
 - `POST /oauth/token` → opaque access/refresh tokens
 - `GET/POST /app/v1/*` → third-party profile, chats, events
@@ -149,6 +149,10 @@ Full `mix test` (and any tests that hit `LakehouseIam.Repo`) require PostgreSQL 
 ## Shared contacts
 
 See [Gravitas contacts](docs/contacts.md) for delegated permissions, contact requests, River friend projection, migration compatibility and release order.
+
+## App feedback
+
+Connected apps can receive administrator-approved bug reports in Matrix. The [feedback integration guide](docs/app-feedback.md) covers registration metadata, permitted attachments, and moderation.
 
 ## Protocol capability registry
 

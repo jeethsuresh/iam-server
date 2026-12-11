@@ -1,0 +1,64 @@
+<div class="dashboard-page feedback-page">
+  <header class="page-heading">
+    <div><h1>Feedback</h1><p>Report a bug in an app connected to your Gravitas account.</p></div>
+  </header>
+
+  <%= for {kind, message} <- @flash do %>
+    <div role="status" class={"flash flash--#{kind}"}><%= message %></div>
+  <% end %>
+
+  <div class="catalog-columns">
+    <section class="catalog-form-panel">
+      <h2>Submit a bug report</h2>
+      <%= if @selected do %>
+        <form :if={length(@apps) > 1} action={~p"/feedback"} method="get" class="feedback-app-picker">
+          <label for="app">Connected app</label>
+          <select id="app" name="app">
+            <option :for={app <- @apps} value={app.origin} selected={app.origin == @selected.origin}><%= app.name %></option>
+          </select>
+          <button class="secondary-button" type="submit">Select app</button>
+        </form>
+
+        <form method="post" action={~p"/feedback"} enctype="multipart/form-data">
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <input type="hidden" name="app" value={@selected.origin} />
+          <h3><%= @selected.name %></h3>
+          <p class="muted">An administrator reviews the report before sending it to <strong><%= @selected.policy["maintainer"] %></strong>.</p>
+          <label for="report-description">Description</label>
+          <textarea id="report-description" name="report_description" maxlength={LakehouseMatrix.Feedback.max_description()} rows="6" required placeholder="What happened, and how can we reproduce it?"><%= @description %></textarea>
+
+          <%= if map_size(@selected.policy["attachments"]) > 0 do %>
+            <label for="attachment-kind">Attachment type</label>
+            <select id="attachment-kind" name="attachment_kind">
+              <option value="">None</option>
+              <option :for={{kind, max} <- @selected.policy["attachments"]} value={kind}>
+                <%= String.capitalize(kind) %> · up to <%= size_label(max) %>
+              </option>
+            </select>
+            <label for="attachment-file">Attachment</label>
+            <input id="attachment-file" type="file" name="attachment_file" />
+          <% end %>
+
+          <button type="submit" class="primary-button">Submit for review</button>
+        </form>
+      <% else %>
+        <p class="muted">Connect to an app to report a bug.</p>
+        <a href={~p"/dashboard"} class="text-link">Browse services</a>
+      <% end %>
+    </section>
+
+    <section class="catalog-list-panel">
+      <div class="section-heading"><h2>Your reports</h2></div>
+      <p :if={@reports == []} class="muted">You haven’t submitted any bug reports.</p>
+      <article :for={report <- @reports} class="feedback-row">
+        <h3><%= report.app_name %></h3>
+        <p class="muted"><%= status_label(report.status) %> · <%= timestamp(report.inserted_at) %></p>
+        <p class="feedback-description"><%= report.description %></p>
+      </article>
+      <nav :if={@page > 1 or @more?} aria-label="Report pages" class="feedback-actions">
+        <a :if={@page > 1} href={~p"/feedback?#{[page: @page - 1, app: @selected && @selected.origin]}"} class="text-link">Previous</a>
+        <a :if={@more?} href={~p"/feedback?#{[page: @page + 1, app: @selected && @selected.origin]}"} class="text-link">Next</a>
+      </nav>
+    </section>
+  </div>
+</div>

@@ -24,7 +24,7 @@ defmodule LakehouseWeb.Bdd.LogoutSteps do
                                                                                              {conn,
                                                                                               pairs} ->
         origin = "http://127.0.0.1:#{port}"
-        {:ok, _} = Grants.upsert(user.id, origin, ["profile.name"], :all, [])
+        {:ok, _} = Grants.upsert(user.id, origin, ["profile.name"], :all, [], OAuthClient.feedback_policy())
         verifier = Pkce.generate_verifier()
 
         conn =
@@ -94,7 +94,7 @@ defmodule LakehouseWeb.Bdd.LogoutSteps do
 
     pairs =
       for origin <- ["https://notes.example", "https://files.example"] do
-        {:ok, grant} = Grants.upsert(user.id, origin, ["profile.name"], :all, [])
+        {:ok, grant} = Grants.upsert(user.id, origin, ["profile.name"], :all, [], OAuthClient.feedback_policy())
         {:ok, pair} = Tokens.issue(grant, family.id)
         pair
       end

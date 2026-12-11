@@ -16,6 +16,7 @@ defmodule LakehouseWeb.Bdd.SessionSteps do
     end)
 
     %{
+      "feedbackMaintainer" => "@admin:localhost",
       "callerURL" => "http://127.0.0.1:4102/",
       "redirectURL" => "http://127.0.0.1:4102/oauth/callback",
       "codeChallenge" => Pkce.challenge(Pkce.generate_verifier()),

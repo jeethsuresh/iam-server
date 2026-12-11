@@ -68,7 +68,7 @@ defmodule LakehouseWeb.NativeBrokerTest do
   test "new broker permission requires readable explicit browser consent", c do
     :ok = Grants.revoke(c.grant.id)
     conn = build_conn() |> init_test_session(user_jwt: MatrixFixtures.browser_token(c.user.username))
-    conn = get(conn, "/oauth/start", %{callerURL: @broker, redirectURL: @broker <> "/auth/android/callback",
+    conn = get(conn, "/oauth/start", %{feedback_maintainer: "@admin:localhost", callerURL: @broker, redirectURL: @broker <> "/auth/android/callback",
       codeChallenge: Pkce.challenge(c.verifier), scope: "profile.name native.broker", state: "broker-consent"})
     path = redirected_to(conn)
     assert path =~ "/oauth/consent?sessionID="

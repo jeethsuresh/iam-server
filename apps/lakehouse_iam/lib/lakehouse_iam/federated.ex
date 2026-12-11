@@ -2,14 +2,14 @@ defmodule LakehouseIam.Federated do
   @moduledoc "Postgres-backed PKCE login sessions and atomically consumed authorization codes."
 
   import Ecto.Query
-  alias LakehouseIam.Apps.{Origin, Scopes, VerifiedDomain}
+  alias LakehouseIam.Apps.{FeedbackPolicy, Origin, Scopes, VerifiedDomain}
   alias LakehouseIam.Auth.CallbackURL
   alias LakehouseIam.{Identifier, Repo}
   alias LakehouseIam.Schema.FederatedEntry
 
   @session_ttl_ms 10 * 60 * 1000
   @code_ttl_ms 5 * 60 * 1000
-  @payload_keys ~w(username domain caller_url redirect_url app_origin code_challenge code_challenge_method scopes state expires_at grant_id session_id)a
+  @payload_keys ~w(username domain caller_url redirect_url app_origin code_challenge code_challenge_method scopes state expires_at grant_id session_id feedback_policy)a
 
   def reset! do
     Repo.delete_all(FederatedEntry)
@@ -17,10 +17,13 @@ defmodule LakehouseIam.Federated do
   end
 
   def register(attrs) when is_map(attrs) do
-    with {:ok, session} <- validate_request(attrs) do
+    with {:ok, session} <- validate_request(attrs),
+         {:ok, policy} <- FeedbackPolicy.for_registration(feedback(attrs), session.app_origin) do
+      session = Map.put(session, :feedback_policy, policy)
       id = Ecto.UUID.generate()
+
       with :ok <- put_entry(id, :session, session, @session_ttl_ms),
-        do: {:ok, id, session.username}
+           do: {:ok, id, session.username}
     end
   end
 
@@ -162,6 +165,28 @@ defmodule LakehouseIam.Federated do
 
   defp validate_state(nil, username) when is_binary(username), do: :ok
   defp validate_state(_, _), do: {:error, "state must be a nonempty string of at most 1024 bytes"}
+
+  defp feedback(attrs) do
+    case attr(attrs, :feedback, "feedback") do
+      nil ->
+        maintainer = attr(attrs, :feedback_maintainer, "feedbackMaintainer")
+
+        limits =
+          %{
+            "image" => attr(attrs, :feedback_image_max_bytes, "feedbackImageMaxBytes"),
+            "video" => attr(attrs, :feedback_video_max_bytes, "feedbackVideoMaxBytes"),
+            "file" => attr(attrs, :feedback_file_max_bytes, "feedbackFileMaxBytes")
+          }
+          |> Map.reject(fn {_, value} -> is_nil(value) end)
+
+        if maintainer || map_size(limits) > 0,
+          do: %{"maintainer" => maintainer, "attachments" => limits}
+
+      policy ->
+        policy
+    end
+  end
+
   defp attr(attrs, atom, string), do: Map.get(attrs, atom) || Map.get(attrs, string)
   defp key(kind, id), do: :crypto.hash(:sha256, "#{kind}:#{id}") |> Base.encode16(case: :lower)
   defp now, do: System.system_time(:millisecond)

@@ -7,6 +7,7 @@ defmodule LakehouseIam.Schema.AppGrant do
 
   schema "app_grants" do
     field :app_origin, :string
+    field :feedback_policy, :map
     field :scopes, {:array, :string}, default: []
     field :room_mode, Ecto.Enum, values: [:all, :selected], default: :selected
     field :room_ids, {:array, :binary_id}, default: []
@@ -19,7 +20,7 @@ defmodule LakehouseIam.Schema.AppGrant do
 
   def changeset(grant, attrs) do
     grant
-    |> cast(attrs, [:principal_id, :app_origin, :scopes, :room_mode, :room_ids])
+    |> cast(attrs, [:principal_id, :app_origin, :scopes, :room_mode, :room_ids, :feedback_policy])
     |> validate_required([:principal_id, :app_origin, :scopes, :room_mode])
     |> validate_inclusion(:room_mode, [:all, :selected])
     |> validate_matrix_access()

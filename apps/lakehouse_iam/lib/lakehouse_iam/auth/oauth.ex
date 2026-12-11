@@ -2,46 +2,58 @@ defmodule LakehouseIam.Auth.OAuth do
   @moduledoc """
   Authorization-code + PKCE completion helpers for federated apps.
   """
-  alias LakehouseIam.Apps.{Grants, Tokens}
-  alias LakehouseIam.Federated
+  alias LakehouseIam.Apps.{FeedbackPolicy, Grants, Tokens}
+  alias LakehouseIam.{Federated, Repo}
 
   @doc """
   After login+consent: mint auth code and build redirect URL.
   """
   def issue_code_redirect(session, principal_id, room_mode, room_ids, opts \\ []) do
-    case Grants.upsert(principal_id, session.app_origin, session.scopes, room_mode, room_ids) do
-      {:ok, grant} ->
-        code =
-          :crypto.strong_rand_bytes(32)
-          |> Base.url_encode64(padding: false)
+    policy =
+      if Keyword.get(opts, :reuse_consent), do: nil, else: Map.get(session, :feedback_policy)
 
-        :ok =
-          Federated.put_code(code, %{
-            grant_id: grant.id,
-            session_id: Keyword.get(opts, :session_id),
-            redirect_url: session.redirect_url,
-            app_origin: session.app_origin,
-            scopes: session.scopes,
-            code_challenge: session.code_challenge,
-            code_challenge_method: session.code_challenge_method,
-            state: session.state
-          })
+    Repo.transaction(fn ->
+      grant =
+        case Grants.upsert(
+               principal_id,
+               session.app_origin,
+               session.scopes,
+               room_mode,
+               room_ids,
+               policy
+             ) do
+          {:ok, grant} -> grant
+          {:error, reason} -> Repo.rollback(reason)
+        end
 
-        uri = URI.parse(session.redirect_url)
+      FeedbackPolicy.enqueue!(grant.app_origin, FeedbackPolicy.for_grant(grant))
+      code = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
 
-        q =
-          URI.decode_query(uri.query || "")
-          |> Map.delete("error")
-          |> Map.delete("error_description")
+      case Federated.put_code(code, %{
+             grant_id: grant.id,
+             session_id: Keyword.get(opts, :session_id),
+             redirect_url: session.redirect_url,
+             app_origin: session.app_origin,
+             scopes: session.scopes,
+             code_challenge: session.code_challenge,
+             code_challenge_method: session.code_challenge_method,
+             state: session.state
+           }) do
+        :ok -> :ok
+        {:error, reason} -> Repo.rollback(reason)
+      end
 
-        q = Map.put(q, "code", code)
-        q = if session.state, do: Map.put(q, "state", session.state), else: q
-        redirect = %URI{uri | query: URI.encode_query(q)} |> URI.to_string()
-        {:ok, redirect}
+      uri = URI.parse(session.redirect_url)
 
-      {:error, _} = err ->
-        err
-    end
+      q =
+        URI.decode_query(uri.query || "")
+        |> Map.delete("error")
+        |> Map.delete("error_description")
+
+      q = Map.put(q, "code", code)
+      q = if session.state, do: Map.put(q, "state", session.state), else: q
+      %URI{uri | query: URI.encode_query(q)} |> URI.to_string()
+    end)
   end
 
   def exchange_code(code, verifier, redirect_uri) do

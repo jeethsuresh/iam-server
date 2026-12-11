@@ -137,7 +137,7 @@ defmodule LakehouseIam.NativeBrokerTest do
   end
 
   test "only the configured broker and exact native callback may request delegation", c do
-    attrs = %{caller_url: @broker, redirect_url: @broker <> "/auth/android/callback",
+    attrs = %{feedback: %{"maintainer" => "@admin:localhost"}, caller_url: @broker, redirect_url: @broker <> "/auth/android/callback",
       code_challenge: c.params["code_challenge"], scope: "profile.name native.broker", state: "state"}
     assert {:ok, _, _} = Federated.register(attrs)
     assert {:error, _} = Federated.register(Map.put(attrs, :redirect_url, @broker <> "/callback"))

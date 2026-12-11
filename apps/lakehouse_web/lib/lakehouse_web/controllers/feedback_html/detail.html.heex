@@ -1,0 +1,48 @@
+<div class="dashboard-page feedback-page">
+  <header class="page-heading">
+    <div><h1><%= @report.app_name %> bug report</h1><p><%= status_label(@report.status) %></p></div>
+    <a href={~p"/admin/feedback?#{[status: @report.status]}"} class="text-link">Back to bug reports</a>
+  </header>
+
+  <%= for {kind, message} <- @flash do %>
+    <div role="status" class={"flash flash--#{kind}"}><%= message %></div>
+  <% end %>
+
+  <div class="catalog-columns">
+    <section class="catalog-list-panel">
+      <h2>Report details</h2>
+      <dl class="feedback-details">
+        <dt>App origin</dt><dd><%= @report.origin %></dd>
+        <dt>Maintainer</dt><dd><%= @report.maintainer %></dd>
+        <dt>Reported by</dt><dd><%= LakehouseIam.Identifier.format(@report.reporter.username) %></dd>
+        <dt>Submitted</dt><dd><%= timestamp(@report.inserted_at) %></dd>
+        <dt :if={@report.reviewer}>Reviewed by</dt><dd :if={@report.reviewer}><%= @report.reviewer.username %> · <%= timestamp(@report.reviewed_at) %></dd>
+      </dl>
+      <h3>Description</h3>
+      <p class="feedback-description"><%= @report.description %></p>
+      <p :if={@attachment}>
+        <a href={~p"/feedback/#{@report.id}/attachment"} class="text-link">Download <%= @attachment.filename %></a>
+        <span class="muted">(<%= size_label(@attachment.byte_size) %>)</span>
+      </p>
+    </section>
+
+    <section class="catalog-form-panel">
+      <h2>Review</h2>
+      <%= if @report.status == :pending do %>
+        <form method="post" action={~p"/admin/feedback/#{@report.id}"}>
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <label for="review-note">Internal note</label>
+          <textarea id="review-note" name="review_note" rows="5" maxlength={LakehouseMatrix.Feedback.max_description()}><%= @report.review_note %></textarea>
+          <div class="feedback-actions">
+            <button type="submit" name="decision" value="note" class="secondary-button">Save note</button>
+            <button type="submit" name="decision" value="reject" class="remove-button">Decline</button>
+            <button type="submit" name="decision" value="approve" class="primary-button">Approve and send</button>
+          </div>
+        </form>
+      <% else %>
+        <p :if={@report.review_note not in [nil, ""]} class="feedback-description"><%= @report.review_note %></p>
+        <a :if={@report.room_id} href={~p"/groups/#{@report.room_id}"} class="text-link">Open feedback conversation</a>
+      <% end %>
+    </section>
+  </div>
+</div>

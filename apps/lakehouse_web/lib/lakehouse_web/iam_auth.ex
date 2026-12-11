@@ -3,7 +3,7 @@ defmodule LakehouseWeb.IamAuth do
   Shared login/register logic for JSON API and HTML form flows.
   """
   alias LakehouseIam.Accounts
-  alias LakehouseIam.Apps.{Grants, Scopes}
+  alias LakehouseIam.Apps.{FeedbackPolicy, Grants, Scopes}
   alias LakehouseIam.Auth.{OAuth, Sessions, Token}
   alias LakehouseIam.Federated
 
@@ -105,7 +105,7 @@ defmodule LakehouseWeb.IamAuth do
         grant = Grants.get(principal.id, sess.app_origin)
 
         cond do
-          skip_consent?(grant, sess.scopes) ->
+          skip_consent?(grant, sess) ->
             finish_with_code(
               sess,
               principal,
@@ -174,16 +174,20 @@ defmodule LakehouseWeb.IamAuth do
 
   defp skip_consent?(nil, _), do: false
 
-  defp skip_consent?(grant, scopes) do
-    Scopes.covers?(grant.scopes, scopes) and
-      (not needs_rooms?(scopes) or grant.room_mode == :all)
+  defp skip_consent?(grant, session) do
+    (is_nil(session.feedback_policy) or FeedbackPolicy.for_grant(grant) == session.feedback_policy) and
+      Scopes.covers?(grant.scopes, session.scopes) and
+      (not needs_rooms?(session.scopes) or grant.room_mode == :all)
   end
 
   defp needs_rooms?(scopes),
     do: "matrix.full" in scopes or "chats.read" in scopes or "chats.write" in scopes
 
   defp finish_with_code(sess, principal, session_id, room_mode, room_ids, user_jwt, family_id) do
-    case OAuth.issue_code_redirect(sess, principal.id, room_mode, room_ids, session_id: family_id) do
+    case OAuth.issue_code_redirect(sess, principal.id, room_mode, room_ids,
+           session_id: family_id,
+           reuse_consent: true
+         ) do
       {:ok, redirect} ->
         _ = Federated.delete(session_id)
         {:ok, %{redirect: redirect, user_jwt: user_jwt}}

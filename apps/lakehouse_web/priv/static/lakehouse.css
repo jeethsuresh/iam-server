@@ -1500,3 +1500,23 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible 
 button:disabled { opacity: .4; cursor: not-allowed; }
 .button-danger:not(:disabled) { color: #9b2929; border-color: #9b2929; }
 @media (max-width: 720px) { .user-account { align-items: flex-start; flex-direction: column; gap: .75rem; } }
+
+.feedback-page .catalog-form-panel select {
+  width: 100%;
+  padding: .6rem .75rem;
+  border: 1px solid currentColor;
+  border-radius: .4rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.feedback-page .catalog-form-panel input[type="file"] { box-sizing: border-box; max-width: 100%; }
+.feedback-app-picker { margin-bottom: 1.5rem; }
+.feedback-row { padding: .9rem 0; border-bottom: 1px solid var(--border, #d8dce5); }
+.feedback-row h2, .feedback-row h3 { margin: 0; font-size: 1rem; }
+.feedback-row p { margin: .4rem 0 0; }
+.feedback-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedback-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin: .75rem 0; }
+.feedback-actions [aria-current="page"] { text-decoration: underline; }
+.feedback-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem 1rem; }
+.feedback-details dd { margin: 0; overflow-wrap: anywhere; }

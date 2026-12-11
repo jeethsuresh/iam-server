@@ -81,6 +81,9 @@ defmodule LakehouseWeb.Router do
     get "/contacts", ContactsController, :index
     post "/contacts", ContactsController, :mutate
 
+    get "/feedback", FeedbackController, :index
+    post "/feedback", FeedbackController, :submit
+    get "/feedback/:id/attachment", FeedbackController, :attachment
     get "/dashboard", DashboardController, :index
     get "/services/manage", DashboardController, :catalog
     post "/services", DashboardController, :create
@@ -110,6 +113,9 @@ defmodule LakehouseWeb.Router do
   scope "/", LakehouseWeb do
     pipe_through [:browser, :session_authenticated, :require_admin]
 
+    get "/admin/feedback", FeedbackController, :review
+    get "/admin/feedback/:id", FeedbackController, :detail
+    post "/admin/feedback/:id", FeedbackController, :moderate
     get "/admin/users", AdminUsersController, :index
     post "/web/admin/users/suspend", AdminUsersController, :suspend
     post "/web/admin/users/delete", AdminUsersController, :delete

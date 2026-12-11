@@ -1,0 +1,21 @@
+<div class="dashboard-page feedback-page">
+  <header class="page-heading">
+    <div><h1>Bug reports</h1><p>Review reports and attachments before sending them to app maintainers.</p></div>
+  </header>
+
+  <section class="catalog-list-panel">
+    <nav aria-label="Report status" class="feedback-actions">
+      <a :for={status <- [:pending, :approved, :rejected]} href={~p"/admin/feedback?#{[status: status]}"} aria-current={@status == status && "page"} class="text-link"><%= status_label(status) %></a>
+    </nav>
+    <p :if={@reports == []} class="muted">There are no reports in this view.</p>
+    <article :for={report <- @reports} class="feedback-row">
+      <h2><a class="text-link" href={~p"/admin/feedback/#{report.id}"}><%= report.app_name %></a></h2>
+      <p class="muted"><%= report.maintainer %> · <%= timestamp(report.inserted_at) %></p>
+      <p class="feedback-description"><%= String.slice(report.description, 0, 240) %><%= if String.length(report.description) > 240, do: "…" %></p>
+    </article>
+    <nav :if={@page > 1 or @more?} aria-label="Report pages" class="feedback-actions">
+      <a :if={@page > 1} href={~p"/admin/feedback?#{[page: @page - 1, status: @status]}"} class="text-link">Previous</a>
+      <a :if={@more?} href={~p"/admin/feedback?#{[page: @page + 1, status: @status]}"} class="text-link">Next</a>
+    </nav>
+  </section>
+</div>
