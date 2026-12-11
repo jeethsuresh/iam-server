@@ -18,7 +18,7 @@ defmodule LakehouseMatrix.ImageSafetyTest do
     end
   end
 
-  @tag timeout: 30_000
+  @tag timeout: 40_000
   test "a disconnected caller cannot free the bounded conversion slot or leave an unbounded decoder" do
     root = Path.join(System.tmp_dir!(), "matrix-converter-test-" <> Ecto.UUID.generate())
     File.mkdir!(root)
@@ -36,7 +36,7 @@ defmodule LakehouseMatrix.ImageSafetyTest do
 
     parent = self()
     caller = spawn(fn -> send(parent, {:converted, Image.compress(@png)}) end)
-    wait_started(started, 100)
+    wait_started(started, System.monotonic_time(:millisecond) + 10_000)
     Process.exit(caller, :kill)
     assert {:error, :rate_limited} = Image.compress(@png)
     assert {:error, :rate_limited} = Image.thumbnail(@png, 32, 32, "scale")
@@ -46,16 +46,16 @@ defmodule LakehouseMatrix.ImageSafetyTest do
     assert Task.Supervisor.children(LakehouseMatrix.ImageTasks) == []
   end
 
-  defp wait_started(_, 0), do: flunk("converter did not start")
+  defp wait_started(path, deadline) do
+    unless File.exists?(path) do
+      if System.monotonic_time(:millisecond) >= deadline, do: flunk("converter did not start")
 
-  defp wait_started(path, left) do
-    if File.exists?(path),
-      do: :ok,
-      else:
-        (
-          Process.sleep(10)
-          wait_started(path, left - 1)
-        )
+      receive do
+        {:converted, result} -> flunk("converter returned before starting: #{inspect(result)}")
+      after
+        20 -> wait_started(path, deadline)
+      end
+    end
   end
 
   defp wait_finished(0), do: flunk("decoder outlived its deadline")

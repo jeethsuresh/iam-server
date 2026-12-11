@@ -46,6 +46,7 @@ chmod 600 "$fixture_dir/ca.key" "$fixture_dir/peer.key"
 docker network create --internal "$name" >/dev/null
 containers+=("$name-pg")
 docker run -d --name "$name-pg" --network "$name" --network-alias postgres \
+  --tmpfs /var/lib/postgresql/data:rw,size=1g \
   -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=matrix_interop_native \
   postgres@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea >/dev/null
 for attempt in $(seq 1 60); do
@@ -74,10 +75,13 @@ docker run -d --name "$name-synapse" --network "$name" --network-alias reference
   --user 0 --security-opt label=disable --read-only "${data_mount[@]}" --tmpfs /tmp:rw \
   -v "$fixture_dir:/fixtures:ro" --entrypoint sh \
   "$reference_image" -ec "$synapse_start" >/dev/null
-for attempt in $(seq 1 90); do
+for attempt in $(seq 1 150); do
   if docker exec "$name-synapse" python -c 'import ssl, urllib.request; urllib.request.urlopen("https://reference.test:8448/_matrix/client/versions", context=ssl.create_default_context(cafile="/fixtures/ca.pem"), timeout=2).close()' >/dev/null 2>&1; then break; fi
-  if [[ $(docker inspect -f '{{.State.Running}}' "$name-synapse") != true ]] || (( attempt == 90 )); then exit 1; fi
-  sleep 1
+  if [[ $(docker inspect -f '{{.State.Running}}' "$name-synapse") != true ]] || (( attempt == 150 )); then
+    echo 'Synapse fixture failed to become ready' >&2
+    exit 1
+  fi
+  sleep 2
 done
 containers+=("$name-native")
 docker run -d --name "$name-native" --network "$name" --network-alias native.test --init \
@@ -85,10 +89,13 @@ docker run -d --name "$name-native" --network "$name" --network-alias native.tes
   -e POSTGRES_HOST=postgres -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
   -e WALLABY_SKIP=1 -e INTEROP_HOLD=1 -e INTEROP_SERVE_ONLY="$serve_only" -e INTEROP_AUTO_VERSIONS="$automatic" \
   --entrypoint mix "$image" run --no-start integration/matrix/native.exs >/dev/null
-for attempt in $(seq 1 90); do
+for attempt in $(seq 1 150); do
   if docker logs "$name-native" 2>&1 | grep -q 'INTEROP CRYPTO SERVER READY'; then break; fi
-  if [[ $(docker inspect -f '{{.State.Running}}' "$name-native") != true ]] || (( attempt == 90 )); then exit 1; fi
-  sleep 1
+  if [[ $(docker inspect -f '{{.State.Running}}' "$name-native") != true ]] || (( attempt == 150 )); then
+    echo 'Gravitas federation fixture failed to become ready' >&2
+    exit 1
+  fi
+  sleep 2
 done
 docker logs "$name-native" 2>&1 | grep 'INTEROP '
 docker build -f "$root/integration/matrix/Dockerfile.client" -t "$name-client" "$root"

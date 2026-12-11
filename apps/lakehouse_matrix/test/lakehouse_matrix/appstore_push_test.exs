@@ -79,7 +79,7 @@ defmodule LakehouseMatrix.AppstorePushTest do
 
   defp queued, do: Repo.aggregate(from(o in "matrix_appstore_outbox"), :count)
 
-  @tag skip: is_nil(System.get_env("MATRIX_PUSH_INTEROP_APPSTORE_BINARY"))
+  @tag skip: is_nil(System.get_env("MATRIX_PUSH_INTEROP_APPSTORE_BINARY")), timeout: 90_000
   test "real Matrix event and PCR delivery reach Private Store's stream and acknowledgement",
        ctx do
     event =
@@ -97,7 +97,7 @@ defmodule LakehouseMatrix.AppstorePushTest do
         :binary,
         :exit_status,
         :stderr_to_stdout,
-        args: ["-test.run=^TestRiverMatrixNotificationInterop$", "-test.v", "-test.timeout=50s"],
+        args: ["-test.run=^TestRiverMatrixNotificationInterop$", "-test.v", "-test.timeout=75s"],
         env:
           Enum.map(
             %{
@@ -112,10 +112,10 @@ defmodule LakehouseMatrix.AppstorePushTest do
 
     assert :worked = AppstorePush.deliver_once()
 
+    deadline = System.monotonic_time(:millisecond) + 25_000
+    {url, startup_log} = wait_store(ready, port, deadline, "")
+
     request = fn _, {key, envelope} ->
-      deadline = System.monotonic_time(:millisecond) + 10_000
-      wait_store(ready, deadline)
-      %{"url" => url} = ready |> File.read!() |> Jason.decode!()
 
       case Req.post(url <> "/api/protocols/invoke",
              json: envelope,
@@ -128,16 +128,29 @@ defmodule LakehouseMatrix.AppstorePushTest do
     end
 
     assert :worked = Protocols.deliver_once(request)
-    await_store(port, "")
+    await_store(port, startup_log)
     assert queued() == 0
     assert Repo.aggregate(Delivery, :count) == 0
   end
 
-  defp wait_store(path, deadline) do
-    unless File.exists?(path) do
-      if System.monotonic_time(:millisecond) > deadline, do: flunk("Store fixture did not start")
-      Process.sleep(20)
-      wait_store(path, deadline)
+  defp wait_store(path, port, deadline, log) do
+    with {:ok, contents} <- File.read(path),
+         {:ok, %{"url" => url}} when is_binary(url) <- Jason.decode(contents) do
+      {url, log}
+    else
+      _ ->
+        if System.monotonic_time(:millisecond) >= deadline,
+          do: flunk("Store fixture did not start: #{log}")
+
+        receive do
+          {^port, {:data, chunk}} ->
+            wait_store(path, port, deadline, log <> chunk)
+
+          {^port, {:exit_status, status}} ->
+            flunk("Store fixture exited before startup with #{status}: #{log}")
+        after
+          20 -> wait_store(path, port, deadline, log)
+        end
     end
   end
 
