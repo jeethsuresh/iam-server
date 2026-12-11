@@ -24,7 +24,7 @@ defmodule LakehouseWeb.SingleLogoutTest do
       conn
       |> recycle()
       |> get("/oauth/start", %{
-        feedback_maintainer: "@admin:localhost",
+        feedbackMaintainer: "@admin:localhost",
         callerURL: origin,
         redirectURL: callback,
         codeChallenge: Pkce.challenge(verifier),
@@ -136,7 +136,7 @@ defmodule LakehouseWeb.SingleLogoutTest do
       refute get_session(replay, :user_jwt)
     end
     assert get(build_conn() |> init_test_session(user_jwt: legacy), "/oauth/start", %{
-      feedback_maintainer: "@admin:localhost",
+      feedbackMaintainer: "@admin:localhost",
       callerURL: "http://127.0.0.1:4102", redirectURL: "http://127.0.0.1:4102/callback",
       codeChallenge: Pkce.challenge(Pkce.generate_verifier()), scope: "profile.name", state: "legacy", prompt: "none"
     }) |> redirected_to() |> String.contains?("login_required")
@@ -167,7 +167,7 @@ defmodule LakehouseWeb.SingleLogoutTest do
     reg =
       OAuthClient.backend_register(%{
         username: user.username,
-        feedback_maintainer: "@admin:localhost",
+        feedbackMaintainer: "@admin:localhost",
         callerURL: origin,
         redirectURL: origin <> "/callback",
         codeChallenge: Pkce.challenge(verifier),

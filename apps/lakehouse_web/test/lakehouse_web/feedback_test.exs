@@ -3,7 +3,7 @@ defmodule LakehouseWeb.FeedbackTest do
 
   import Ecto.Query
 
-  alias LakehouseIam.{Accounts, Federated, Repo}
+  alias LakehouseIam.{Accounts, Federated, IAM, Repo}
   alias LakehouseIam.Apps.{Grants, Pkce, Tokens}
   alias LakehouseIam.Schema.{FeedbackConversation, FeedbackReport}
   alias LakehouseMatrix.{ClientRooms, FeedbackConversations, Identity, Matrix, Media, Memberships}
@@ -34,6 +34,7 @@ defmodule LakehouseWeb.FeedbackTest do
 
     MatrixFixtures.ensure_rbac!()
     {:ok, admin} = Accounts.fetch_user("admin")
+    {:ok, _} = IAM.assign_role(admin.id, "member")
     maintainer = MatrixFixtures.user_fixture("maintainer")
     reporter = MatrixFixtures.user_fixture("reporter")
     outsider = MatrixFixtures.user_fixture("outsider")

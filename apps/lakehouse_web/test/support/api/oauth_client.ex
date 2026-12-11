@@ -30,7 +30,7 @@ defmodule LakehouseWeb.Test.Api.OAuthClient do
 
   defp with_feedback(params) do
     if Enum.any?(Map.keys(params), &is_atom/1),
-      do: Map.put_new(params, :feedback_maintainer, "@admin:localhost"),
+      do: Map.put_new(params, :feedbackMaintainer, "@admin:localhost"),
       else: Map.put_new(params, "feedbackMaintainer", "@admin:localhost")
   end
 

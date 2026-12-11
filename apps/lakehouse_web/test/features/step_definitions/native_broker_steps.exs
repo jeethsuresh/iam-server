@@ -71,7 +71,7 @@ defmodule LakehouseWeb.Bdd.NativeBrokerSteps do
 
   step "I review Private Store's native login request", context do
     configure()
-    params = %{feedback_maintainer: "@admin:localhost", callerURL: @broker, redirectURL: @broker <> "/auth/android/callback",
+    params = %{feedbackMaintainer: "@admin:localhost", callerURL: @broker, redirectURL: @broker <> "/auth/android/callback",
       codeChallenge: Pkce.challenge(Pkce.generate_verifier()), scope: "profile.name native.broker", state: "store-browser-request"}
     session = visit(context.session, "/oauth/start?" <> URI.encode_query(params))
     assert_has(session, Query.css(".oauth-consent h1"))
