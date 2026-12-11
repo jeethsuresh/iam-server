@@ -78,11 +78,53 @@ defmodule LakehouseIam.AccountsTest do
     refute Accounts.password_valid?(actor.username, "adminpass")
 
     assert :ok =
-             Accounts.change_own_password(actor.username, "password123", "password999", "password999")
+             Accounts.change_own_password(
+               actor.username,
+               "password123",
+               "password999",
+               "password999"
+             )
 
     assert Accounts.password_valid?(actor.username, "password999")
+
     assert {:error, :forbidden, _} =
              Accounts.change_own_password("admin", "adminpass", "password999", "password999")
+  end
+
+  test "admin role changes affect only the global admin grant and are safe to repeat" do
+    {:ok, %{id: id, username: username}} =
+      Accounts.register_user("managedadmin", "password123", approve: true)
+
+    {:ok, scoped} = IAM.assign_role(id, "admin", "arn:test:room")
+
+    assert Accounts.superadmin?("ADMIN")
+    assert {:ok, %{id: ^id}} = Accounts.set_admin_role("ADMIN", "MANAGEDADMIN", true)
+    assert {:ok, %{id: ^id}} = Accounts.set_admin_role("admin", username, true)
+    assert Accounts.admin?(username)
+    refute Accounts.superadmin?(username)
+
+    assert {:ok, _} = Accounts.set_active(id, false)
+    assert {:error, :inactive_account} = Accounts.set_admin_role("admin", username, true)
+    assert {:ok, _} = Accounts.set_admin_role("admin", username, false)
+    assert {:ok, _} = Accounts.set_admin_role("admin", username, false)
+    assert Repo.get(Grant, scoped.id)
+    assert "member" in IAM.roles_for(id)
+    assert Accounts.password_valid?(username, "password123")
+
+    assert {:ok, _} = Accounts.set_active(id, true)
+    refute Accounts.admin?(username)
+    assert {:error, :protected_account} = Accounts.set_admin_role("admin", "ADMIN", false)
+    assert Accounts.superadmin?("admin")
+  end
+
+  test "using the default admin username without bootstrap credentials grants no superadmin access" do
+    old_password = Application.fetch_env!(:lakehouse_iam, :admin_password)
+    Application.put_env(:lakehouse_iam, :admin_password, "")
+    on_exit(fn -> Application.put_env(:lakehouse_iam, :admin_password, old_password) end)
+
+    assert Accounts.admin?("admin")
+    refute Accounts.superadmin?("admin")
+    assert {:error, :forbidden} = Accounts.set_admin_role("admin", "missing", true)
   end
 
   test "username collision after validation returns a changeset instead of raising" do

@@ -66,8 +66,8 @@ Listen address / port:
 | Variable | Purpose |
 |----------|---------|
 | `JWT_SECRET` | HS256 signing material (hashed to a 256-bit oct key internally) |
-| `IAM_ADMIN_USERNAME` | Bootstrap admin username (default `admin`) |
-| `IAM_ADMIN_PASSWORD` | When set, bootstrap creates/resets that admin and accepts this password at login |
+| `IAM_ADMIN_USERNAME` | Superadmin username (default `admin`) |
+| `IAM_ADMIN_PASSWORD` | When set, bootstrap creates or resets the superadmin account and accepts this password at login |
 | `IAM_RELAXED_CALLBACK_URLS` | Non-empty allows loopback/private callback URLs for federated login (still blocks `169.254.0.0/16`) |
 | `SECRET_KEY_BASE` | Phoenix endpoint (optional in dev; required in prod via `config/runtime.exs`) |
 | `DATABASE_URL` | Production database |
@@ -106,6 +106,7 @@ docker compose build --no-cache lakehouse && docker compose up
 - `GET /admin` — **admin only** (bootstrap account or an active user with a global `admin` role): redirects to settings with registration policy and pending account approval
 - `GET /admin/users` — **admin only**: server accounts with approval, suspension and permanent deletion controls
 - `POST /web/admin/registration` — **admin only**, CSRF-protected registration key and auto-approval settings
+- `POST /web/admin/users/admin-role` — **superadmin only**, CSRF-protected global admin grant change using `username` and `admin` (`true` or `false`)
 - `POST /web/admin/users/suspend` — **admin only**, CSRF-protected suspension; invalidates sessions and prevents login
 - `POST /web/admin/users/delete` — **admin only**, CSRF-protected permanent deletion; requires suspension first
 - `POST /web/admin/approve` — **admin only**, form field `username` to activate an account
@@ -118,7 +119,7 @@ Additional JSON (Bearer required):
 - `POST /profile/password` — body/urlencoded `current_password`, `new_password`, `new_password_confirm` → `{"message":"Password updated."}` or error JSON with `message` (403 for env-backed admin password)
 - `POST /admin/approve` — **admin** Bearer only; JSON body `{"username":"..."}` to approve a pending user
 
-Additional administrators keep their existing passwords and may change them normally. A trusted database operator can grant an existing active account the global `admin` role with `scripts/kubernetes/grant-admin.sql`; see [the Kubernetes operator procedure](docs/kubernetes.md#additional-administrators). Resource-scoped `admin` grants do not grant IAM administration, and revoking the global grant takes effect on the next request.
+The environment-backed superadmin can promote active accounts and demote admins in **Administration → User accounts**. Additional admins have the standard administration permissions and keep their existing passwords, which they may change normally. Only the superadmin can change global admin grants in Gravitas. Role changes take effect on the next request, including for existing sessions. Resource-scoped `admin` grants do not grant Gravitas administration.
 
 ## IAM routes (compatible with `iam-server`)
 

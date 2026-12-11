@@ -112,29 +112,44 @@ defmodule LakehouseIam.Accounts do
   end
 
   @doc """
-  True for the configured bootstrap admin or an active user with a global `admin` grant.
+  True for the active environment-backed administrator.
+  """
+  @spec superadmin?(String.t()) :: boolean()
+  def superadmin?(username) when is_binary(username) do
+    canonical = normalize_username(username)
+
+    admin_username?(canonical) and bootstrap_admin_password_set?() and
+      Repo.exists?(from p in active_users(), where: p.username == ^canonical)
+  end
+
+  @doc """
+  True for the active bootstrap admin or an active user with a global `admin` grant.
   """
   @spec admin?(String.t()) :: boolean()
   def admin?(username) when is_binary(username) do
     canonical = normalize_username(username)
+    user = from p in active_users(), where: p.username == ^canonical
 
-    (admin_username?(canonical) and
-       Repo.exists?(
-         from p in Principal,
-           where:
-             p.username == ^canonical and p.active and not p.suspended and
-               not p.matrix_deactivated
-       )) or
+    if admin_username?(canonical) do
+      Repo.exists?(user)
+    else
       Repo.exists?(
-        from p in Principal,
-          join: g in Grant,
-          on: g.principal_id == p.id,
-          join: r in Role,
-          on: r.id == g.role_id,
-          where:
-            p.username == ^canonical and p.type == :user and p.active == true and not p.suspended and
-              r.name == "admin" and is_nil(g.resource_id)
+        from p in user, join: g in subquery(global_admin_grants()), on: g.principal_id == p.id
       )
+    end
+  end
+
+  defp active_users do
+    from p in Principal,
+      where: p.type == :user and p.active and not p.suspended and not p.matrix_deactivated
+  end
+
+  defp global_admin_grants do
+    from g in Grant,
+      join: r in Role,
+      on: g.role_id == r.id,
+      where: r.name == "admin" and is_nil(g.resource_id),
+      select: %{principal_id: g.principal_id}
   end
 
   @doc """
@@ -276,8 +291,53 @@ defmodule LakehouseIam.Accounts do
   def active?(%Principal{active: a, suspended: suspended, matrix_deactivated: deactivated}),
     do: a and not suspended and not deactivated
 
-  def list_users do
-    Repo.all(from p in Principal, where: p.type == :user, order_by: [asc: p.username])
+  def list_users_with_admin_roles do
+    bootstrap_role = if bootstrap_admin_password_set?(), do: :superadmin, else: :admin
+
+    Repo.all(
+      from p in Principal,
+        left_join: g in subquery(global_admin_grants()),
+        on: g.principal_id == p.id,
+        where: p.type == :user,
+        order_by: [asc: p.username],
+        select: {p, not is_nil(g.principal_id)}
+    )
+    |> Enum.map(fn {user, has_admin_grant} ->
+      role =
+        cond do
+          admin_username?(user.username) -> bootstrap_role
+          has_admin_grant -> :admin
+          true -> :user
+        end
+
+      {user, role}
+    end)
+  end
+
+  @doc """
+  Grants or revokes global administrator access. Only the superadmin may change it.
+  Promotion requires an active account. Revocation also works for inactive accounts.
+  """
+  def set_admin_role(actor, target, enabled)
+      when is_binary(actor) and is_binary(target) and is_boolean(enabled) do
+    Repo.transaction(fn ->
+      unless superadmin?(actor), do: Repo.rollback(:forbidden)
+      account = lock_administrative_target!(actor, target)
+
+      if enabled do
+        unless active?(account), do: Repo.rollback(:inactive_account)
+
+        case LakehouseIam.IAM.assign_role(account.id, "admin") do
+          {:ok, _grant} -> :ok
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      else
+        # Revoking an already absent global grant is a successful retry.
+        _ = LakehouseIam.IAM.revoke_role(account.id, "admin")
+      end
+
+      account
+    end)
   end
 
   def protected_user?(actor, target),
@@ -286,7 +346,10 @@ defmodule LakehouseIam.Accounts do
   # Call inside an administrative transaction, before any target side effects.
   def administrative_target!(actor, target) do
     unless admin?(actor), do: Repo.rollback(:forbidden)
+    lock_administrative_target!(actor, target)
+  end
 
+  defp lock_administrative_target!(actor, target) do
     account =
       Repo.one(
         from p in Principal,

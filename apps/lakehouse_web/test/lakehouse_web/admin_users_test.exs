@@ -19,6 +19,46 @@ defmodule LakehouseWeb.AdminUsersTest do
     build_conn() |> init_test_session(user_jwt: bundle.token)
   end
 
+  defp set_admin(conn, target, enabled) do
+    post(conn, "/web/admin/users/admin-role", %{username: target, admin: to_string(enabled)})
+  end
+
+  test "only the superadmin can promote or demote admins from User accounts", c do
+    {:ok, other} = Accounts.register_user("otheradmin", "password123", approve: true)
+    member_session = browser(c.user)
+    superadmin_session = browser(c.admin)
+
+    html = superadmin_session |> get("/admin/users") |> html_response(200)
+    assert html =~ "Superadmin"
+    assert html =~ "Promote to admin"
+    assert member_session |> set_admin(c.user.username, true) |> redirected_to() == "/"
+
+    assert superadmin_session |> set_admin(c.user.username, true) |> redirected_to() ==
+             "/admin/users"
+
+    html = member_session |> get("/admin/users") |> html_response(200)
+    assert html =~ "Superadmin"
+    refute html =~ "/web/admin/users/admin-role"
+
+    conn = member_session |> set_admin(other.username, true)
+    assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Not allowed."
+    refute Accounts.admin?(other.username)
+
+    assert superadmin_session |> set_admin(other.username, true) |> redirected_to() ==
+             "/admin/users"
+
+    conn = member_session |> set_admin(other.username, false)
+    assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Not allowed."
+    assert Accounts.admin?(other.username)
+    assert superadmin_session |> get("/admin/users") |> html_response(200) =~ "Demote to user"
+
+    assert superadmin_session |> set_admin(c.user.username, false) |> redirected_to() ==
+             "/admin/users"
+
+    assert member_session |> get("/admin/users") |> redirected_to() == "/"
+    assert member_session |> get("/settings") |> html_response(200)
+  end
+
   test "only administrators can view users or change registration policy", c do
     assert browser(c.admin) |> get("/admin/users") |> html_response(200) =~ "manageduser"
     assert browser(c.user) |> get("/admin/users") |> redirected_to() == "/"
