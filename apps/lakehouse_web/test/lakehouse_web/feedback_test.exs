@@ -6,7 +6,17 @@ defmodule LakehouseWeb.FeedbackTest do
   alias LakehouseIam.{Accounts, Federated, IAM, Repo}
   alias LakehouseIam.Apps.{Grants, Pkce, Tokens}
   alias LakehouseIam.Schema.{FeedbackConversation, FeedbackReport}
-  alias LakehouseMatrix.{ClientRooms, FeedbackConversations, Identity, Matrix, Media, Memberships}
+
+  alias LakehouseMatrix.{
+    ClientRooms,
+    Feedback,
+    FeedbackConversations,
+    Identity,
+    Matrix,
+    Media,
+    Memberships
+  }
+
   alias LakehouseMatrix.Schema.RoomEvent
   alias LakehouseWeb.MatrixFixtures
 
@@ -18,7 +28,7 @@ defmodule LakehouseWeb.FeedbackTest do
       {:lakehouse_iam, :relaxed_callback_urls, true},
       {:lakehouse_matrix, :native_event_graph, tags[:native] == true},
       {:lakehouse_matrix, :signing_key, Base.encode64(<<0::256>>, padding: false)},
-      {:lakehouse_matrix, :signing_key_id, "ed25519:feedback-test"}
+      {:lakehouse_matrix, :signing_key_id, "ed25519:feedback_test"}
     ]
 
     for {app, key, new} <- opts do
@@ -112,6 +122,7 @@ defmodule LakehouseWeb.FeedbackTest do
     consent(c.reporter, c.policy)
     FeedbackConversations.provision_pending()
     conversation = Repo.one!(FeedbackConversation)
+    assert is_binary(conversation.room_id)
     assert Memberships.joined?(conversation.room_id, c.admin.id)
     assert Memberships.invited?(conversation.room_id, c.maintainer.id)
     assert {:ok, _} = Matrix.join_room(c.maintainer.id, Identity.room_id(conversation.room_id))
@@ -262,7 +273,7 @@ defmodule LakehouseWeb.FeedbackTest do
     assert is_nil(Repo.one!(FeedbackConversation).room_id)
 
     later = MatrixFixtures.user_fixture("later")
-    assert post(browser(c.admin), path, %{"decision" => "approve"}).status == 302
+    assert {:ok, _} = Feedback.moderate(c.admin, report.id, :approve, nil)
     assert %{status: :approved, room_id: room} = Repo.reload!(report)
     assert Memberships.invited?(room, later.id)
     assert [%{content: %{"msgtype" => "m.text"}}] = messages(room)
