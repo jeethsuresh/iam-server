@@ -103,10 +103,14 @@ containers+=("$name-client")
 if [[ "$mode" == upgrade ]]; then
   docker run -d --name "$name-client" --network "$name" --security-opt label=disable \
     -v "$fixture_dir:/fixtures:ro" -v "$fixture_dir/results:/results:rw" "$name-client" node "$client_script" >/dev/null
-  for attempt in $(seq 1 180); do
+  # The client checks both rooms in both directions before the peer can restart.
+  for attempt in $(seq 1 300); do
     [[ -f "$fixture_dir/results/upgrade-peer" ]] && break
-    if [[ $(docker inspect -f '{{.State.Running}}' "$name-client") != true ]] || (( attempt == 180 )); then exit 1; fi
-    sleep 1
+    if [[ $(docker inspect -f '{{.State.Running}}' "$name-client") != true ]] || (( attempt == 300 )); then
+      echo 'Matrix upgrade fixture did not finish the pre-upgrade checks' >&2
+      exit 1
+    fi
+    sleep 2
   done
   docker stop --time 20 "$name-synapse" >/dev/null
   docker rm "$name-synapse" >/dev/null
