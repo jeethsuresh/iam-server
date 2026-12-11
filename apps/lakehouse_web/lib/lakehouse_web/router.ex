@@ -111,6 +111,7 @@ defmodule LakehouseWeb.Router do
     pipe_through [:browser, :session_authenticated, :require_admin]
 
     get "/admin/users", AdminUsersController, :index
+    post "/web/admin/users/admin-role", AdminUsersController, :admin_role
     post "/web/admin/users/suspend", AdminUsersController, :suspend
     post "/web/admin/users/delete", AdminUsersController, :delete
     post "/web/admin/registration", SettingsController, :update_registration

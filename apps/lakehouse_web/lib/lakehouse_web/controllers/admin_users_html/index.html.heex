@@ -7,7 +7,7 @@
   <section class="settings-section">
     <h2>Server accounts</h2>
     <ul class="settings-pending user-accounts">
-      <%= for user <- @users do %>
+      <%= for {user, role} <- @users do %>
         <% protected = LakehouseIam.Accounts.protected_user?(@username, user) %>
         <li class="user-account" data-username={user.username}>
           <div class="user-account__details">
@@ -19,6 +19,7 @@
               user.active -> "Active"
               true -> "Pending approval"
             end %></span>
+            <span :if={role != :user} class="user-account__status"><%= if role == :superadmin, do: "Superadmin", else: "Admin" %></span>
           </div>
           <div class="user-account__actions">
             <%= if not user.active and not user.suspended and not user.matrix_deactivated do %>
@@ -27,6 +28,14 @@
                 <input type="hidden" name="username" value={user.username} />
                 <input type="hidden" name="return_to" value="users" />
                 <button type="submit">Approve</button>
+              </form>
+            <% end %>
+            <%= if @superadmin and not protected and (role == :admin or LakehouseIam.Accounts.active?(user)) do %>
+              <form action={~p"/web/admin/users/admin-role"} method="post">
+                <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+                <input type="hidden" name="username" value={user.username} />
+                <input type="hidden" name="admin" value={if role == :admin, do: "false", else: "true"} />
+                <button type="submit"><%= if role == :admin, do: "Demote to user", else: "Promote to admin" %></button>
               </form>
             <% end %>
             <form action={~p"/web/admin/users/suspend"} method="post">

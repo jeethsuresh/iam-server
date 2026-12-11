@@ -154,7 +154,7 @@ For rollback, redeploy a previous immutable image only if it is compatible with 
 
 ## Additional administrators
 
-After deploying a release that supports the global `admin` role, a trusted Gravitas operator can promote one existing active user without resetting credentials or running bootstrap:
+The environment-backed superadmin can promote and demote admins under **Administration → User accounts**. A trusted database operator can also grant the global `admin` role to an active user for recovery:
 
 ```bash
 kubectl --context do-tor1-gravitas-k8s-services -n iam exec -i statefulset/iam-db -- \
@@ -162,7 +162,7 @@ kubectl --context do-tor1-gravitas-k8s-services -n iam exec -i statefulset/iam-d
   < scripts/kubernetes/grant-admin.sql
 ```
 
-The bounded transaction fails if the user is missing or inactive and is safe to repeat. It adds only the global role grant; passwords, existing grants and the bootstrap administrator are preserved. The account gains the same settings, service catalog and approval access as the bootstrap administrator on its next request. To revoke this additional access, remove only that user's `admin` grant whose `resource_id` is NULL through the trusted operator path (`LakehouseIam.IAM.revoke_role(principal_id, "admin")`). Scoped `admin` grants and inactive users never authorize global administration. There is no public role-assignment endpoint.
+The bounded transaction fails if the user is missing or inactive and is safe to repeat. It adds only the global role grant. The account gains admin access to settings, the service catalog and user management on its next request. To revoke that access through the trusted operator path, remove the user's global grant with `LakehouseIam.IAM.revoke_role(principal_id, "admin")`. The configured account retains its superadmin access through the environment.
 
 ## Dashboard and service integration
 
