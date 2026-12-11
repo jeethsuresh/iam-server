@@ -9,7 +9,7 @@ defmodule LakehouseWeb.Test.Api.OAuthClient do
     do: post(build_conn(), "/web/login", %{username: username, password: password})
 
   def browser_logout(conn), do: conn |> recycle() |> post("/web/logout")
-  def browser_start(conn, params), do: conn |> recycle() |> get("/oauth/start", params)
+  def browser_start(conn, params), do: conn |> recycle() |> get("/oauth/start", with_feedback(params))
 
   def session_check(raw),
     do: build_conn() |> put_req_header("authorization", "Bearer " <> raw) |> get("/oauth/session")
@@ -23,7 +23,15 @@ defmodule LakehouseWeb.Test.Api.OAuthClient do
   def backend_register(attrs) do
     build_conn()
     |> put_req_header("content-type", "application/json")
-    |> post("/backend/register", attrs)
+    |> post("/backend/register", with_feedback(attrs))
+  end
+
+  def feedback_policy, do: %{"maintainer" => "@admin:localhost", "attachments" => %{}}
+
+  defp with_feedback(params) do
+    if Enum.any?(Map.keys(params), &is_atom/1),
+      do: Map.put_new(params, :feedbackMaintainer, "@admin:localhost"),
+      else: Map.put_new(params, "feedbackMaintainer", "@admin:localhost")
   end
 
   def token(params) do

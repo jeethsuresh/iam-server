@@ -8,6 +8,11 @@
     <p><strong>App origin:</strong> <code><%= @sess.app_origin %></code></p>
   </section>
 
+  <p :if={@sess.feedback_policy}>
+    Bug reports you submit through Gravitas go to an administrator for review before they reach
+    <strong><%= @sess.feedback_policy["maintainer"] %></strong>.
+  </p>
+
   <section>
     <h2>Permissions requested</h2>
     <ul>

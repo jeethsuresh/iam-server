@@ -16,7 +16,7 @@ defmodule LakehouseWeb.SingleLogoutTest do
   end
 
   defp start(conn, user, origin) do
-    {:ok, _} = Grants.upsert(user.id, origin, ["profile.name"], :all, [])
+    {:ok, _} = Grants.upsert(user.id, origin, ["profile.name"], :all, [], OAuthClient.feedback_policy())
     verifier = Pkce.generate_verifier()
     callback = origin <> "/callback"
 
@@ -24,6 +24,7 @@ defmodule LakehouseWeb.SingleLogoutTest do
       conn
       |> recycle()
       |> get("/oauth/start", %{
+        feedbackMaintainer: "@admin:localhost",
         callerURL: origin,
         redirectURL: callback,
         codeChallenge: Pkce.challenge(verifier),
@@ -135,6 +136,7 @@ defmodule LakehouseWeb.SingleLogoutTest do
       refute get_session(replay, :user_jwt)
     end
     assert get(build_conn() |> init_test_session(user_jwt: legacy), "/oauth/start", %{
+      feedbackMaintainer: "@admin:localhost",
       callerURL: "http://127.0.0.1:4102", redirectURL: "http://127.0.0.1:4102/callback",
       codeChallenge: Pkce.challenge(Pkce.generate_verifier()), scope: "profile.name", state: "legacy", prompt: "none"
     }) |> redirected_to() |> String.contains?("login_required")
@@ -159,12 +161,13 @@ defmodule LakehouseWeb.SingleLogoutTest do
   test "password entry during federated login binds the completed code to the installed browser family",
        %{user: user} do
     origin = "http://127.0.0.1:4102"
-    {:ok, _} = Grants.upsert(user.id, origin, ["profile.name"], :all, [])
+    {:ok, _} = Grants.upsert(user.id, origin, ["profile.name"], :all, [], OAuthClient.feedback_policy())
     verifier = Pkce.generate_verifier()
 
     reg =
       OAuthClient.backend_register(%{
         username: user.username,
+        feedbackMaintainer: "@admin:localhost",
         callerURL: origin,
         redirectURL: origin <> "/callback",
         codeChallenge: Pkce.challenge(verifier),

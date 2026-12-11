@@ -14,6 +14,7 @@ defmodule LakehouseWeb.OAuthBrowserStartTest do
     verifier = Pkce.generate_verifier()
 
     params = %{
+      "feedbackMaintainer" => "@admin:localhost",
       "callerURL" => "http://127.0.0.1:4102/",
       "redirectURL" => "http://127.0.0.1:4102/callback?keep=1",
       "codeChallenge" => Pkce.challenge(verifier),
@@ -146,7 +147,7 @@ defmodule LakehouseWeb.OAuthBrowserStartTest do
     params: params,
     verifier: verifier
   } do
-    {:ok, _} = Grants.upsert(user.id, "http://127.0.0.1:4102", ["profile.name"], :selected)
+    {:ok, _} = Grants.upsert(user.id, "http://127.0.0.1:4102", ["profile.name"], :selected, [], LakehouseWeb.Test.Api.OAuthClient.feedback_policy())
 
     query =
       get(signed_in(user), "/oauth/start", Map.put(params, "prompt", "none")) |> callback(params)

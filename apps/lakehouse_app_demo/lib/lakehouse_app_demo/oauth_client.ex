@@ -21,7 +21,8 @@ defmodule LakehouseAppDemo.OAuthClient do
       codeChallenge: challenge,
       codeChallengeMethod: "S256",
       scope: scope,
-      state: state
+      state: state,
+      feedback: %{maintainer: System.get_env("DEMO_FEEDBACK_MAINTAINER", "@admin:localhost")}
     }
 
     url = endpoint(iam_base, "backend_registration_endpoint", "/backend/register")

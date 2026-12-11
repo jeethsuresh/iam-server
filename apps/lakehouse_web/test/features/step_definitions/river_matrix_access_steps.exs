@@ -80,6 +80,7 @@ defmodule LakehouseWeb.Bdd.RiverMatrixAccessSteps do
     state = :crypto.strong_rand_bytes(16) |> Base.url_encode64(padding: false)
 
     params = %{
+      feedbackMaintainer: "@admin:localhost",
       callerURL: @caller,
       redirectURL: @redirect_uri,
       codeChallenge: Pkce.challenge(verifier),

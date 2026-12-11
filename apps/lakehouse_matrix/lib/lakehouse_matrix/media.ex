@@ -62,17 +62,23 @@ defmodule LakehouseMatrix.Media do
         LakehouseMatrix.Federation.Media.download(server, media_id)
 
       true ->
-        local_download(principal_id, media_id)
+        case local_download(principal_id, media_id) do
+          {:error, :not_found} ->
+            LakehouseMatrix.Feedback.matrix_attachment(media_id, {:principal, principal_id})
+
+          result ->
+            result
+        end
     end
   end
 
-  def federation_download(media_id) do
+  def federation_download(media_id, origin \\ nil) do
     with true <- LakehouseMatrix.Federation.Media.valid_id?(media_id),
          {:ok, record} <- fetch_record(media_id),
          true <- record.matrix_public do
       local_download(record.uploader_id, media_id)
     else
-      _ -> {:error, :not_found}
+      _ -> LakehouseMatrix.Feedback.matrix_attachment(media_id, {:server, origin})
     end
   end
 
@@ -81,7 +87,7 @@ defmodule LakehouseMatrix.Media do
       if server != Identity.homeserver_domain() do
         LakehouseMatrix.Federation.Media.download(server, id, dimensions)
       else
-        with {:ok, original} <- local_download(principal, id),
+        with {:ok, original} <- download(principal, server, id),
              {:ok, body} <-
                Image.thumbnail(
                  original.body,
@@ -95,8 +101,8 @@ defmodule LakehouseMatrix.Media do
     end
   end
 
-  def federation_thumbnail(id, params) do
-    with {:ok, original} <- federation_download(id),
+  def federation_thumbnail(id, params, origin \\ nil) do
+    with {:ok, original} <- federation_download(id, origin),
          {:ok, dimensions} <- thumbnail_params(params),
          {:ok, body} <-
            Image.thumbnail(

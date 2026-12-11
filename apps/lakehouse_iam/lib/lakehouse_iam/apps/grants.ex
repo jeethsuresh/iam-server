@@ -22,12 +22,13 @@ defmodule LakehouseIam.Apps.Grants do
   @doc """
   Upsert grant. `room_mode` is `:all` or `:selected` with `room_ids`.
   """
-  def upsert(principal_id, app_origin, scopes, room_mode, room_ids \\ []) do
+  def upsert(principal_id, app_origin, scopes, room_mode, room_ids \\ [], feedback_policy \\ nil) do
     attrs = %{
       principal_id: principal_id,
       app_origin: app_origin,
       scopes: Enum.uniq(scopes),
       room_mode: room_mode,
+      feedback_policy: feedback_policy,
       room_ids: if(room_mode == :all, do: [], else: Enum.uniq(room_ids))
     }
 
@@ -46,6 +47,7 @@ defmodule LakehouseIam.Apps.Grants do
         existing
         |> AppGrant.changeset(%{
           scopes: merged_scopes,
+          feedback_policy: feedback_policy || existing.feedback_policy,
           room_mode: mode,
           room_ids: ids
         })

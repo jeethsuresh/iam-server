@@ -19,6 +19,7 @@ defmodule LakehouseIam.FederatedTest do
     assert {:ok, sid, "alice"} =
              Federated.register(%{
                username: "Alice",
+               feedback: %{"maintainer" => "@admin:localhost"},
                caller_url: "http://127.0.0.1:4100/",
                redirect_url: "http://127.0.0.1:4100/oauth/callback",
                code_challenge: c,
@@ -39,6 +40,7 @@ defmodule LakehouseIam.FederatedTest do
     assert {:error, msg} =
              Federated.register(%{
                username: "alice",
+               feedback: %{"maintainer" => "@admin:localhost"},
                caller_url: "http://127.0.0.1:4100/",
                redirect_url: "http://127.0.0.1:9999/callback",
                code_challenge: Pkce.challenge(v),
@@ -52,6 +54,7 @@ defmodule LakehouseIam.FederatedTest do
   test "a session without a username binds once to the authenticated local user" do
     assert {:ok, sid, nil} =
              Federated.register(%{
+               feedback: %{"maintainer" => "@admin:localhost"},
                caller_url: "http://127.0.0.1:4100/",
                redirect_url: "http://127.0.0.1:4100/callback",
                code_challenge: Pkce.challenge(Pkce.generate_verifier()),
