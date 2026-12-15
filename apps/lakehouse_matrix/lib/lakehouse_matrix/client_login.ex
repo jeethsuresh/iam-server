@@ -97,7 +97,8 @@ defmodule LakehouseMatrix.ClientLogin do
              join: p in LakehouseIam.Schema.Principal,
              on: s.principal_id == p.id,
              where: s.token_hash == ^digest and p.active == true,
-             select: {p, s.device_id, s.id, type(s.expires_at, :utc_datetime_usec), s.last_seen_ts}
+             select:
+               {p, s.device_id, s.id, type(s.expires_at, :utc_datetime_usec), s.last_seen_ts}
          ) do
       {p, device, id, expires, last_seen} ->
         now = ClientStore.now()
