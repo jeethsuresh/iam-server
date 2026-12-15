@@ -5,6 +5,7 @@ defmodule LakehouseMatrix.ClientLogin do
   alias LakehouseMatrix.{ClientStore, Identity}
   @access_ms 3_600_000
   @legacy_ms 7_776_000_000
+  @last_seen_interval_ms 60_000
 
   def open(principal, params) do
     device = params["device_id"] || String.slice(ClientStore.random(), 0, 12)
@@ -55,14 +56,17 @@ defmodule LakehouseMatrix.ClientLogin do
             where: s.principal_id == type(^principal.id, :binary_id) and s.device_id == ^device
         )
 
+        now = ClientStore.now()
+
         Repo.insert_all("matrix_sessions", [
           %{
             principal_id: ClientStore.dump_id(principal.id),
             device_id: device,
             token_hash: ClientStore.hash(access),
             refresh_hash: if(refresh, do: ClientStore.hash(refresh)),
-            expires_at: DateTime.add(ClientStore.now(), lifetime, :millisecond),
-            inserted_at: ClientStore.now()
+            expires_at: DateTime.add(now, lifetime, :millisecond),
+            inserted_at: now,
+            last_seen_ts: DateTime.to_unix(now, :millisecond)
           }
         ])
 
@@ -93,12 +97,17 @@ defmodule LakehouseMatrix.ClientLogin do
              join: p in LakehouseIam.Schema.Principal,
              on: s.principal_id == p.id,
              where: s.token_hash == ^digest and p.active == true,
-             select: {p, s.device_id, s.id, type(s.expires_at, :utc_datetime_usec)}
+             select: {p, s.device_id, s.id, type(s.expires_at, :utc_datetime_usec), s.last_seen_ts}
          ) do
-      {p, device, id, expires} ->
-        if DateTime.compare(expires, ClientStore.now()) == :gt,
-          do: {:ok, p, device, id},
-          else: :expired
+      {p, device, id, expires, last_seen} ->
+        now = ClientStore.now()
+
+        if DateTime.compare(expires, now) == :gt do
+          record_activity(id, last_seen, DateTime.to_unix(now, :millisecond))
+          {:ok, p, device, id}
+        else
+          :expired
+        end
 
       _ ->
         :error
@@ -106,6 +115,21 @@ defmodule LakehouseMatrix.ClientLogin do
   end
 
   def authenticate(_), do: :error
+
+  # Avoid writes on every sync and recheck the cutoff for concurrent requests.
+  # Updating matrix_devices would announce spurious device-key changes.
+  defp record_activity(id, last_seen, now) do
+    cutoff = now - @last_seen_interval_ms
+
+    if is_nil(last_seen) or last_seen <= cutoff do
+      Repo.update_all(
+        from(s in "matrix_sessions",
+          where: s.id == ^id and (is_nil(s.last_seen_ts) or s.last_seen_ts <= ^cutoff)
+        ),
+        set: [last_seen_ts: now]
+      )
+    end
+  end
 
   # Matrix permits retaining the existing refresh token. Keeping it until device
   # revocation makes lost refresh responses retryable without persisting plaintext
@@ -128,11 +152,13 @@ defmodule LakehouseMatrix.ClientLogin do
       {session, principal} = session
       LakehouseMatrix.AccountModeration.require!(principal, :read)
       access = "mtx_" <> ClientStore.random()
+      now = ClientStore.now()
 
       Repo.update_all(from(s in "matrix_sessions", where: s.id == ^session),
         set: [
           token_hash: ClientStore.hash(access),
-          expires_at: DateTime.add(ClientStore.now(), @access_ms, :millisecond)
+          expires_at: DateTime.add(now, @access_ms, :millisecond),
+          last_seen_ts: DateTime.to_unix(now, :millisecond)
         ]
       )
 
