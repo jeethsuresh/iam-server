@@ -128,8 +128,15 @@ defmodule LakehouseMatrix.ClientStore do
   def devices(principal) do
     Repo.all(
       from d in "matrix_devices",
+        left_join: s in "matrix_sessions",
+        on: s.principal_id == d.principal_id and s.device_id == d.device_id,
         where: d.principal_id == type(^principal, :binary_id),
-        select: %{device_id: d.device_id, display_name: d.display_name}
+        group_by: [d.device_id, d.display_name],
+        select: %{
+          device_id: d.device_id,
+          display_name: d.display_name,
+          last_seen_ts: max(s.last_seen_ts)
+        }
     )
   end
 

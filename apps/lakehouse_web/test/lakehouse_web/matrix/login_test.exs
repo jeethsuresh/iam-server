@@ -50,6 +50,44 @@ defmodule LakehouseWeb.Matrix.LoginTest do
     assert api(fresh, :get, "/_matrix/client/v3/account/whoami").status == 200
   end
 
+  test "owner device activity includes login and authenticated traffic without touching peers",
+       %{user: user} do
+    before_login = System.system_time(:millisecond)
+    first = login(user)
+    other = login(user, %{"device_id" => "OTHER"})
+    digest = ClientStore.hash(other["access_token"])
+    session = from s in "matrix_sessions", where: s.token_hash == ^digest
+    path = "/_matrix/client/v3/devices"
+
+    device = fn ->
+      api(first, :get, path <> "/OTHER") |> json_response(200)
+    end
+
+    assert device.()["last_seen_ts"] in before_login..System.system_time(:millisecond)
+
+    # An existing session with unknown activity must not inherit another account's timestamp.
+    Repo.update_all(session, set: [last_seen_ts: nil])
+    login(MatrixFixtures.user_fixture("differentowner"), %{"device_id" => "OTHER"})
+    assert is_nil(device.()["last_seen_ts"])
+
+    before_request = System.system_time(:millisecond)
+    assert api(other, :get, "/_matrix/client/v3/account/whoami").status == 200
+    assert device.()["last_seen_ts"] in before_request..System.system_time(:millisecond)
+
+    recent = before_request - 10_000
+    Repo.update_all(session, set: [last_seen_ts: recent])
+    assert api(other, :get, "/_matrix/client/v3/account/whoami").status == 200
+    assert device.()["last_seen_ts"] == recent
+
+    stale = before_request - 7_200_000
+    Repo.update_all(session, set: [last_seen_ts: stale])
+    devices = api(first, :get, path) |> json_response(200) |> Map.fetch!("devices")
+    assert length(devices) == 2
+    assert Enum.find(devices, &(&1["device_id"] == "OTHER"))["last_seen_ts"] == stale
+    assert api(other, :get, "/_matrix/client/v3/sync").status == 200
+    assert device.()["last_seen_ts"] in before_request..System.system_time(:millisecond)
+  end
+
   test "delegated Matrix login advertises its API address while retaining the user identity", %{
     user: user
   } do
@@ -108,12 +146,15 @@ defmodule LakehouseWeb.Matrix.LoginTest do
     digest = ClientStore.hash(session["access_token"])
 
     Repo.update_all(from(s in "matrix_sessions", where: s.token_hash == ^digest),
-      set: [expires_at: DateTime.add(ClientStore.now(), -1, :second)]
+      set: [expires_at: DateTime.add(ClientStore.now(), -1, :second), last_seen_ts: nil]
     )
 
     assert api(session, :get, "/_matrix/client/v3/account/whoami")
            |> json_response(401)
            |> Map.fetch!("soft_logout")
+
+    assert [%{last_seen_ts: nil}] = ClientStore.devices(user.id)
+    before_refresh = System.system_time(:millisecond)
 
     fresh =
       post(build_conn(), "/_matrix/client/v3/refresh", %{
@@ -121,6 +162,8 @@ defmodule LakehouseWeb.Matrix.LoginTest do
       })
 
     assert get_resp_header(fresh, "cache-control") == ["no-store"]
+    assert [%{last_seen_ts: seen}] = ClientStore.devices(user.id)
+    assert seen in before_refresh..System.system_time(:millisecond)
     first = json_response(fresh, 200)
     refute Map.has_key?(first, "refresh_token")
 
