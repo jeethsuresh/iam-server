@@ -93,7 +93,11 @@ defmodule LakehouseWeb.AccountProfileTest do
     assert response(image, 200) == bytes
     assert get_resp_header(image, "content-type") == ["image/png; charset=utf-8"]
     assert get_resp_header(image, "cache-control") == ["no-store"]
-    assert html_response(get(browser(user), "/settings"), 200) =~ "Ada Lovelace"
+    html = html_response(get(browser(user), "/settings"), 200)
+    assert html =~ "Ada Lovelace"
+    assert html =~ "<h2>Version</h2>"
+    assert html =~ "#{Application.spec(:lakehouse_web, :vsn)} · Released"
+    assert html =~ ~r/<time datetime="(\d{4}-\d{2}-\d{2})">\1<\/time>/
 
     assert {:error, _} =
              Profiles.update(user.id, %{

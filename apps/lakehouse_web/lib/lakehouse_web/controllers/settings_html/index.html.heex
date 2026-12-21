@@ -110,5 +110,10 @@
   </section>
 <% end %>
 
+<section class="settings-section">
+  <h2>Version</h2>
+  <p><%= app_version() %> · Released <time datetime={release_date()}><%= release_date() %></time></p>
+</section>
+
 <p class="settings-back"><a href={~p"/dashboard"}>← Back to services</a></p>
 </div>
